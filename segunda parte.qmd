@@ -237,8 +237,6 @@ plot_ly(
 
 Como podemos observar la nube de puntos se sigue dividiento en tres franjas diferenciadas, sin embargo esta representación nos permite observar que los clientes satisfechos con la aerolinea tienden a aproximarse a valores negativos en la primer dimensión.
 
-arbol con todas las variables y despues otro con las tres para ver que pasa
-
 \-**Conclusiones finales**: Finalmente, tras hacer la reducción de dimensionalidad aplicando el método del escalado multidimensional métrico (Metric MDS) sobre la matriz de distancias de Gower, hemos visto que nuestra base de datos se puede reducir a tres dimensiones (Dim1, Dim2 y Dim3), permitiendo visualizar su distribución y su relación con satisfaction_v2.
 
 \-**Limitaciones**: Debemos de tener en cuenta que para poder realizar este método hemos tenido que tomar una muestra de nuestra partición train debido a los grandes tiempos de ejecución que suponen usar este método, es decir, se proyectan $1500$ de los `r nrow(train)` pasajeros. Por otro lado, se excluyen cuatro variables (asiento, comida, entretenimiento y horario) por los ceros asociados a la satisfacción.
@@ -764,7 +762,7 @@ varImpPlot(
 
 #### Validación con el conjunto valid
 
-Por último, evaluamos el Random Forest enel conjunto `valid` (99.357 observaciones que no se han usado en ningún paso anterior) para comprobar su comportamiento con datos nuevos.
+Por último, evaluamos el Random Forest en el conjunto `valid` (99.357 observaciones que no se han usado en ningún paso anterior) para comprobar su comportamiento con datos nuevos.
 
 ```{r}
 #| label: evaluacion-final-valid
@@ -782,3 +780,9 @@ as.data.frame.matrix(table(Real = valid$satisfaction_v2, Predicho = pred_rf_vali
     caption = "Matriz de confusión final del Random Forest sobre el conjunto valid"
   )
 ```
+
+#### 4.3.3 Conclusiones del Random Forest
+
+1.  **Mejoramos en compración con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
+2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
+3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son **`inflight_entertainment`**, **`seat_comfort`**, **`ease_of_online_booking`** y **`online_support`**. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: la experiencia a bordo y los servicios digitales son las variables que más nos indican si un pasajero está satisfecho con el vuelo o no.
