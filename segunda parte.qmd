@@ -781,7 +781,7 @@ as.data.frame.matrix(table(Real = valid$satisfaction_v2, Predicho = pred_rf_vali
   )
 ```
 
-#### 4.3.3 Conclusiones del Random Forest
+#### Conclusiones del Random Forest
 
 1.  **Mejoramos en compración con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
 2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
