@@ -38,7 +38,7 @@ load("datos.Rdata")
 
 ## Punto de partida y planteamiento del analisis
 
-El análisis exploratorio de los datos realizado en el trabjo anterior nos ha permitido comprender mejor la estructura de la muestra que nos servirá para poder realizar a continuación un modelo predictivo que nos indique si un pasajero estará satisfecho o insatisfecho con su futuro vuelo.
+El análisis exploratorio de los datos realizado en el trabajo anterior nos ha permitido comprender mejor la estructura de la muestra que nos servirá para poder realizar a continuación un modelo predictivo que nos indique si un pasajero estará satisfecho o insatisfecho con su futuro vuelo.
 
 Las principales conclusiones a las que hemos llegado son:
 
@@ -243,7 +243,7 @@ Como podemos observar la nube de puntos se sigue dividiento en tres franjas dife
 
 - **Observaciones**: Antes de realizar la reducción mediante el método anterior, intentamos usar componentes principales, sin embargo, la interpretación de estas era demasiado complejo.
 
-Para poder usar PCAs, primero debemos pasar las variables categóricas a tipo numérico mediante variables dummies, debido a que estas no seguían un orden, pero al hacer esta conversión aumentabamos el número de variables debido a que los caracteres que tomaban estas variables eran, en la mayoria de casos, mayor de dos. Por otro lado, para poder mantener un porcentaje significate de información de nuestros datos, decidimos tomar $12$ componentes principales, que contenía un $82%$ de la información de la muestra. Sin embargo, la agrupación de estas variables era demasiado compleja y en ocasiones no podíamos deducir una relación entre las variables que pertenecia a la misma PCA.
+Para poder usar PCAs, primero debemos pasar las variables categóricas a tipo numérico mediante variables dummies, debido a que estas no seguían un orden, pero al hacer esta conversión aumentabamos el número de variables debido a que los caracteres que tomaban estas variables eran, en la mayoria de casos, mayor de dos. Por otro lado, para poder mantener un porcentaje significate de información de nuestros datos, decidimos tomar $12$ componentes principales, que contenía un $82%$% de la información de la muestra. Sin embargo, la agrupación de estas variables era demasiado compleja y en ocasiones no podíamos deducir una relación entre las variables que pertenecia a la misma PCA.
 
 A continuación podemos observar la matriz de rotación de las componentes principales para ilustrar el problema:
 
@@ -783,6 +783,6 @@ as.data.frame.matrix(table(Real = valid$satisfaction_v2, Predicho = pred_rf_vali
 
 #### Conclusiones del Random Forest
 
-1.  **Mejoramos en compración con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
+1.  **Mejoramos en comparación con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
 2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
 3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son **`inflight_entertainment`**, **`seat_comfort`**, **`ease_of_online_booking`** y **`online_support`**. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: la experiencia a bordo y los servicios digitales son las variables que más nos indican si un pasajero está satisfecho con el vuelo o no.
