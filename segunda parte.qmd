@@ -32,6 +32,9 @@ library(factoextra)
 library(dplyr)
 library(patchwork)
 library(kableExtra)
+library(rpart)
+library(rpart.plot)
+library(randomForest)
 load("datos_procesados.Rdata")
 load("datos.Rdata")
 ```
@@ -63,7 +66,8 @@ Como vimos en el EDA, primero deberemos excluir las variables de servicio que ma
 ```{r}
 # como vimos en el EDA, excluiremos las variables que mas ceros tienen porque no sabemos como tratarlos, además de la variable respuesta, el retraso en la llegada, y las variables auxiliares creadas en el EDA
 servicios_mds <- setdiff(servicios, c("seat_comfort", "food_and_drink",
-                                   "inflight_entertainment",                                                        "departure_arrival_time_convenient"))
+                                   "satisfaction_v2", "inflight_entertainment",
+                                   "departure_arrival_time_convenient"))
 
 train_mds <- train %>%
   select(-any_of(c("seat_comfort", "food_and_drink",
@@ -140,8 +144,8 @@ knitr::kable(
 # 3. Gráfica del codo para decidir cuántas dimensiones tomar
 ggplot(datos_mds, aes(x = Dimension, y = Autovalor)) +
   geom_hline(yintercept = 0, linetype = "dotted", color = "gray50") +
-  geom_line(color = "#2b5c8f", linewidth = 1) +
-  geom_point(color = "#2b5c8f", size = 3.5) +
+  geom_line(color = "#d62728", linewidth = 1) +
+  geom_point(color = "#d62728", size = 3.5) +
   scale_x_continuous(breaks = 1:length(valores)) +
   labs(
     title = "Gráfico de Sedimentación (MDS)",
@@ -158,7 +162,7 @@ Según la tabla lo ideal sería reducir a seis dimensiones debido que así recog
 
 Para poder reducir nuestras variasbles de una forma más sencilla, hemos decidio hacer primero la reducción a dos dimensiones y después a tres para mejorar un poco la interpretabilidad, aunque recogeriamos un $27.53\%$ y $36.53\%$ de la información repectivamente.
 
-**2 dimensiones:**
+### 2 dimensiones
 
 ```{r}
 k_final=2
@@ -193,7 +197,7 @@ Por lo tanto, al reducir los datos en dos dimensiones, podemos ver cómo la mues
 
 Para mejorar la interpretavilidad, aumentaremos el método a tres dimensiones.
 
-**3 dimensiones:**
+### 3 dimensiones
 
 ```{r}
 k_final=3
@@ -235,13 +239,19 @@ plot_ly(
   )
 ```
 
-Como podemos observar la nube de puntos se sigue dividiento en tres franjas diferenciadas, sin embargo esta representación nos permite observar que los clientes satisfechos con la aerolinea tienden a aproximarse a valores negativos en la primer dimensión.
+Como podemos observar la nube de puntos se sigue dividiento en tres franjas diferenciadas, sin embargo esta representación nos permite observar que los clientes satisfechos con la aerolinea tienden a aproximarse a valores negativos en la primera dimensión.
+
+Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha información, en el apartado de aprendizaje supervisado hemos decidido entrenar un ramdon forest con ellas para ver que sucedería.
+
+### Conclusiones del análisis.
 
 \-**Conclusiones finales**: Finalmente, tras hacer la reducción de dimensionalidad aplicando el método del escalado multidimensional métrico (Metric MDS) sobre la matriz de distancias de Gower, hemos visto que nuestra base de datos se puede reducir a tres dimensiones (Dim1, Dim2 y Dim3), permitiendo visualizar su distribución y su relación con satisfaction_v2.
 
 \-**Limitaciones**: Debemos de tener en cuenta que para poder realizar este método hemos tenido que tomar una muestra de nuestra partición train debido a los grandes tiempos de ejecución que suponen usar este método, es decir, se proyectan $1500$ de los `r nrow(train)` pasajeros. Por otro lado, se excluyen cuatro variables (asiento, comida, entretenimiento y horario) por los ceros asociados a la satisfacción.
 
-- **Observaciones**: Antes de realizar la reducción mediante el método anterior, intentamos usar componentes principales, sin embargo, la interpretación de estas era demasiado complejo.
+### Observaciones finales 
+
+Antes de realizar la reducción mediante el método anterior, intentamos usar componentes principales, sin embargo, la interpretación de estas era demasiado complejo.
 
 Para poder usar PCAs, primero debemos pasar las variables categóricas a tipo numérico mediante variables dummies, debido a que estas no seguían un orden, pero al hacer esta conversión aumentabamos el número de variables debido a que los caracteres que tomaban estas variables eran, en la mayoria de casos, mayor de dos. Por otro lado, para poder mantener un porcentaje significate de información de nuestros datos, decidimos tomar $12$ componentes principales, que contenía un $82%$% de la información de la muestra. Sin embargo, la agrupación de estas variables era demasiado compleja y en ocasiones no podíamos deducir una relación entre las variables que pertenecia a la misma PCA.
 
@@ -266,109 +276,193 @@ summary(pca)
 
 ## Clustering
 
-### Clustering No Jerárquico
-
 Tras la reducción de dimensionalidad, utilizaremos técnicas de clustering para investigar si existen perfiles diferenciados de pasajeros dentro de la muestra.
 
-Dado que nuestra base de datos contiene variables tanto numéricas como categóricas, emplearemos el algoritmo PAM (Partitioning Around Medoids) sobre una matriz de distancias de Gower. Esta combinación permite trabajar con variables mixtas y resulta especialmente adecuada cuando los grupos se definen a partir de diferentes tipos de información.
+### Clustering No Jerárquico
+
+En primer lugar, realizaremos un clustering no jerárquico, en el que partiremos de una asignación inicial e iremos optimizándola iterativamente.
+
+Dado que nuestra base de datos contiene variables tanto numéricas como categóricas, emplearemos el algoritmo PAM (Partitioning Around Medoids) sobre la matriz de distancias de Gower calculada anteriormente. Esta combinación permite trabajar con variables mixtas y resulta especialmente adecuada cuando los grupos se definen a partir de diferentes tipos de información.
 
 Además, los medoides corresponden a observaciones reales de la muestra, lo que facilita la interpretación de los resultados.
 
-Selección del número de clusters (k)
+Primero realizaremos una selección del número de clusters (k) con los que agruparemos nuestros datos:
 
 ```{r}
 #| label: clustering-k
+
+# semilla de productividad
 set.seed(123)
+
+# vector con los posibles numero de kluster de dos a ocho grupos
 ks <- 2:8
+
+# ejecutamos PAM para cada numero del vector ks
 fits <- lapply(ks, function(k) pam(d, k = k, diss = TRUE))
 
+# calcula la media de cada PAM de ks calculado
 sil_k <- sapply(fits, function(f) f$silinfo$avg.width)
+
+# sacamos la funcion objetivo que mide la suma de las diferencias entre cada k de ks
 obj_k <- sapply(fits, function(f) f$objective[["swap"]])
 
+# graficas
 p_sil <- ggplot(data.frame(k = ks, valor = sil_k), aes(k, valor)) +
-  geom_line() + geom_point(size = 3) + scale_x_continuous(breaks = ks) +
+  geom_line(col="#d62728") + geom_point(size = 3, col="#d62728") + scale_x_continuous(breaks = ks) +
   theme_minimal() + labs(title = "Silueta media", y = "Anchura media")
 p_obj <- ggplot(data.frame(k = ks, valor = obj_k), aes(k, valor)) +
-  geom_line() + geom_point(size = 3) + scale_x_continuous(breaks = ks) +
+  geom_line(col="#d62728") + geom_point(size = 3,col="#d62728") + scale_x_continuous(breaks = ks) +
   theme_minimal() + labs(title = "Función objetivo de PAM (codo)", y = "Suma de distancias")
 
 p_sil + p_obj
 ```
 
-El valor máximo de la anchura media de la silueta se alcanza para k = 2, por lo que seleccionamos esta partición como solución final.
+La primera gráfica representa mide hasta hasta que punto están las observaciones bien agrupadas dentros de sus respectivo clústeres. Como se puede obsercar, se alcanza el valor máximo se alcanza para $k = 3$, por lo que seleccionamos esta partición como solución final. Sin embargo, el valor obtenido ($0,172$ aproximadamente) es reducido, por lo que no obtenemos una buena agrupación. 
 
-Sin embargo, el valor obtenido (0,162) es reducido. Según la escala de Kaufman y Rousseeuw, valores inferiores a 0,25 indican que no se ha encontrado una estructura de agrupamiento sustancial. La partición en dos grupos debe entenderse, por tanto, como un resumen útil de tendencias y no como evidencia de segmentos naturales.
+Además, según la escala de interpretación de Kaufman y Rousseeuw, que nos permite agrupar la calidad de nuestra agrupación mediante un valor numérico comprendido entre el $-1$ y $1$, observamos que la silueta media obtenida (para $k=3$) es menor a $0,25$. Esto nos indica que, en efecto, no hemos podido encontrar una estructura de agrupamiento sustancial. 
+
+Por lo tanto, la partición en tres grupos la deberemos estudiar como un resumen de las tendencias que presentan nuestros datos y no como una diferenciación exacta en grupos.
 
 Este resultado es coherente con el EDA de la práctica anterior, donde observamos que la satisfacción depende simultáneamente de numerosos factores relacionados con el tipo de viaje, la clase, la fidelización y diversas valoraciones de servicio. Por ello, es razonable que los pasajeros no formen grupos completamente separados.
 
+A continuación realizaremos el agrupamiento y graficaremos la partición final y su proyección sobre el MDS en tres dimensiones:
+
 ```{r}
-k_final  <- 2
+# CLUSTER FINAL
+k_final <- 3
 pam_final <- fits[[which(ks == k_final)]]
-cluster   <- factor(pam_final$clustering)
-```
+cluster <- factor(pam_final$clustering)
 
-Partición final y proyección sobre el MDS:
+# TABLA resumen
+tabla_clusters <- as.data.frame(table(cluster))
 
-```{r}
-#| label: clustering-final
-table(cluster)
-fviz_silhouette(pam_final)
+colnames(tabla_clusters) <- c("Clúster", "Número de observaciones")
 
-mds_df <- data.frame(mds_final$points[, 1:2])
-colnames(mds_df) <- c("Dim1", "Dim2")
+tabla_clusters$Porcentaje <- round(
+  tabla_clusters$`Número de observaciones` /
+    sum(tabla_clusters$`Número de observaciones`) * 100, 2
+)
+
+kable(
+  tabla_clusters,
+  caption = "Distribución de las observaciones por clúster",
+  align = "c",
+  col.names = c("Clúster", "Número de observaciones", "Porcentaje (%)")
+) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
+
+# REPRESENTACIÓN MDS EN TRES DIMENSIONES
+
+mds_df <- data.frame(mds_final$points[, 1:3])
+colnames(mds_df) <- c("Dim1", "Dim2", "Dim3")
 mds_df$cluster <- cluster
 
-ggplot(mds_df, aes(Dim1, Dim2, color = cluster)) +
-  geom_point(alpha = 0.6, size = 1.2) +
-  theme_minimal() +
-  labs(title = "Clusters PAM sobre el plano MDS", color = "Cluster")
+plot_ly(
+  mds_df,
+  x = ~Dim1,
+  y = ~Dim2,
+  z = ~Dim3,
+  color = ~cluster,
+  colors = c("#d62728", "#1f77b4", "#2ca02c"),
+  type = "scatter3d",
+  mode = "markers",
+  marker = list(size = 3, opacity = 0.6)
+) %>%
+  layout(
+    title = "Clusters PAM sobre el espacio MDS",
+    scene = list(
+      xaxis = list(title = "Dimensión 1"),
+      yaxis = list(title = "Dimensión 2"),
+      zaxis = list(title = "Dimensión 3")
+    ),
+    legend = list(title = list(text = "Clúster"))
+  )
 ```
 
-La partición divide la muestra de 3000 pasajeros en dos grupos semejantes en cantidad de miembros.
+La partición divide la muestra de $1500$ pasajeros en tres grupos:
 
-- Cluster 1: con 1266 observaciones (pasajeros) que corresponden al $42,2%$
-- Cluster 2: con 1734 observaciones (pasajeros) que son el $57,8%$ restante
+- **Cluster 1:** Con $419$ observaciones, que corresponden al $27,93\%$.
+- **Cluster 2:** Con $443$ observaciones, que corresponden al $29,53\%$.
+- **Cluster 3:** Con $638$ observaciones, que corresponde con el $42,53\%$ restante.
 
-Se indica que la anchura media global es 0,16, con una mayor cohesión en el Clúster 2 (0,2) frente al Clúster 1 (0,11). Si observamos la silueta de los clústeres, podemos ver cómo hay una pequeña franja de ambos que se encuentra en zona negativa, lo que representa a pasajeros que están "mal asignados" o en zona fronteriza entre ambos grupos, quizá porque comparten características mezcladas entre los dos.
+Al proyectar los grupos sobre la MDS de tres dimensiones, observamos cómo se distribuyen a lo largo de tres franjas ligeramente inclinadas formando líneas prácticamente rectas.
 
-Al proyectar ambos grupos sobre la MDS de dos dimensiones, observamos cómo se distribuyen a lo largo de tres franjas ligeramente inclinadas formando líneas prácticamente rectas. El Clúster 2 predomina en la parte superior izquierda, mientras que el Clúster 1 tiene mayor presencia en la inferior a la derecha. Esto confirma que realmente los dos agrupamientos capturan diferencias reales de perfiles, pero hay cierto solapamiento, sin llegar a estar copletamente diferenciados.
+El Clúster $1$ (rojo) predomina en la parte positiva de la primera dimensión, mientras que el Clúster $2$ y $3$ (azul y verde respectivamente) en la parte negativa, siendo este primero más común en la parte positiva de la segunda dimensión y el segundo en la negativa, pero ambos con observaciones comunes en el valor cero (la franja central). Esto confirma que realmente los tres agrupamientos capturan diferencias reales de perfiles, pero hay cierto solapamiento, sin llegar a estar copletamente diferenciados.
 
 Como PAM es un algoritmo basado en medoides, cada conglomerado queda representado por una observación real de la muestra. La siguiente tabla muestra el medoide asociado a cada grupo.
-
-Perfilado
 
 ```{r}
 #| label: clustering-perfil
 medoides <- datos_muestra[pam_final$id.med, ]
 medoides$cluster <- paste(1:nrow(medoides))
 
-medoides %>%
+# Helper para limpiar nombres de columnas
+formatear_nombres <- function(nms) {
+  nms |>
+    gsub("_", " ", x = _) |>
+    (\(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s))))()
+}
+
+# 2. Tabla de medoides (quitando rownames para que no salga una columna extra rara)
+medoides_tbl <- medoides %>%
   select(cluster, everything()) %>%
-  knitr::kable(
-    caption = "Medoides representativos de cada cluster"
+  rename_with(formatear_nombres)
+
+rownames(medoides_tbl) <- NULL
+
+medoides_tbl %>%
+  kable(
+    caption = "Medoides representativos de cada clúster",
+    row.names = FALSE,
+    digits = 2,
+    format.args = list(big.mark = ".", decimal.mark = ","),
+    align = c("c", rep("r", ncol(.) - 1))
   )
 
-perfil <- datos_muestra %>% mutate(cluster = cluster)
+# tabla con las medias variables numericas
+perfil <- datos_muestra %>%
+  mutate(cluster = as.character(pam_final$clustering))
 
-# Variables numéricas: media por cluster
 perfil %>%
   group_by(cluster) %>%
-  summarise(n = n(), across(where(is.numeric), ~ round(mean(.), 2))) %>%
-  kable(caption = "Medias por cluster")
+  summarise(
+    n = n(),
+    across(where(is.numeric), ~ mean(.x, na.rm = TRUE)),
+    .groups = "drop"
+  ) %>%
+  rename_with(formatear_nombres) %>%
+  kable(
+    caption = "Medias de variables numéricas por clúster",
+    digits = 2,
+    format.args = list(big.mark = ".", decimal.mark = ","),
+    align = c("c", "c", rep("r", ncol(.) - 2))
+  )
 
 # Variables categóricas: % dentro de cada cluster
 perfil %>%
   select(cluster, where(is.character), where(is.factor)) %>%
-  pivot_longer(-cluster) %>%
-  count(cluster, name, value) %>%
-  group_by(cluster, name) %>%
+  pivot_longer(-cluster, names_to = "variable", values_to = "categoria") %>%
+  count(cluster, variable, categoria) %>%
+  group_by(cluster, variable) %>%
   mutate(pct = n / sum(n)) %>%
-  ggplot(aes(cluster, pct, fill = value)) +
-  geom_col() +
-  facet_wrap(~ name) +
+  ungroup() %>%
+  ggplot(aes(x = categoria, y = pct, fill = cluster)) +
+  geom_col(position = position_dodge(preserve = "single")) +
+  facet_wrap(~ variable, scales = "free_x") +
   scale_y_continuous(labels = scales::percent) +
   theme_minimal() +
-  labs(y = "% dentro del cluster", fill = "")
+  labs(
+    x = NULL,
+    y = "% dentro del clúster",
+    fill = "Clúster"
+  ) +
+  theme(
+    axis.text.x = element_text(angle = 30, hjust = 1)
+  )
 ```
 
 ```{r}
@@ -402,27 +496,33 @@ as.data.frame.matrix(round(prop.table(table(perfil$cluster, perfil$customer_type
 
 Los conglomerados obtenidos presentan diferencias claras en cuanto al perfil de viaje de los pasajeros.
 
-El cluster 1 está formado principalmente por pasajeros de clase Economy (77,7 %), con una proporción ligeramente superior de viajes personales (53,5 %) frente a viajes de negocios (46,5 %). Además, existe una mayor presencia de hombres (72,8 %). En este grupo predominan los pasajeros neutrales o insatisfechos, que representan el 72,3 % de las observaciones.
+- El cluster $1$ está formado principalmente por pasajeros de clase Económica ($75\%$), con una proporción superior de viajes por negocios ($75\%$) frente a viajes de negocios ($25\%$). Además, existe una mayor presencia de hombres ($60\%$). En este grupo predominan los pasajeros neutrales o insatisfechos, que representan el $83,1\%$ de las observaciones.
 
-Por el contrario, el cluster 2 agrupa mayoritariamente pasajeros de clase Business (71,5 %) y viajeros de negocios (86,3 %). También destaca una mayor proporción de mujeres (67,1 %). En este conglomerado predominan claramente los pasajeros satisfechos, que representan el 73,5 % de las observaciones.
+- El cluster $2$ agrupa mayoritariamente pasajeros de clase económica ($80\%$) y viajeros por temas personales ($75\%$). También destaca una mayor proporción de mujeres ($74\%$). En este conglomerado predominan claramente los pasajeros satisfechos, que representan el $53,7\%$ de las observaciones.
 
-Las variables relacionadas con la fidelización presentan porcentajes muy similares en ambos grupos, por lo que no parecen desempeñar un papel relevante en la separación de los conglomerados.
+- El cluster $3$ contiene principalemente pasajeros de la clase bussines ($80\%$) y viajeros por temas de negocios (siendo casi el $100\%$). Por otro lado, hay ligeramente una mayor proporción de hombres que de mujeres en este grupo. Finalmente, el $77,6\%$ de este grupo son pasajeros satisfechos con la aerolinea.
 
-Además de estas diferencias, el cluster 2 muestra valoraciones más elevadas en prácticamente todos los servicios analizados, especialmente en soporte online, facilidad de reserva, servicio a bordo, espacio para las piernas, gestión del equipaje y limpieza.
+Las variables relacionadas con la fidelización presentan porcentajes muy similares en el segundo y tercer cluster ($87,6\%$ y $82,9\%$ de clientes saltisfechos respectivamente), mientras que este es más diferente en el primer cluster ($28,6\%$), por lo que no parecen desempeñar, a grandes rasgos,  un papel relevante en la separación de los conglomerados.
+
+Además los tres grupos no paracen presentar muy mucha diferencia en cuanto a las valoraciones de sus servicios, siendo el grupo $1$ el que peores valoraciones suele poner y el $2$ el que mejores.
 
 Por ello, podemos identificar los siguientes perfiles:
 
-- Cluster 1: pasajeros de clase Economy, con mayor presencia de viajes personales y valoraciones de servicio más bajas.
+- **Cluster 1:** Pasajeros de clase económica, con mayor presencia de viajes por negocios y valoraciones de servicio más bajas.
 
-- Cluster 2: pasajeros de clase Business, principalmente viajeros de negocios y con valoraciones de servicio más elevadas.
+- **Cluster 2:** Pasajeros de clase económica, principalmente viajeros por temas personales y con valoraciones de servicio medias.
+
+- **Cluster 3:** Pasajeros de clase bussines, principalmente siendo por temas de negocios y con valoraciones de servicio más altas.
 
 Estos resultados son coherentes con las conclusiones obtenidas durante el EDA, donde observamos que la satisfacción estaba estrechamente relacionada con la calidad de los servicios ofrecidos, el tipo de viaje y la clase en la que viajaba el pasajero.
 
-No obstante, debemos recordar que la anchura media de la silueta fue de 0,162, lo que indica una estructura de agrupamiento débil. Por tanto, los perfiles identificados deben interpretarse como tendencias generales y no como segmentos completamente diferenciados. El PAM obliga a asignar a cada observación el medoide más cercano, por lo que si un pasajero tiene características mixtas (por ejemplo, un viajero de negocios que vuela en clase Eco con valoraciones intermedias) puede quedar asignado en el Clúster 1 por su proximidad puntual a ese grupo, pero puede estar rodeado en el espacio de Gower por muchos pasajeros del otro Clúster. Esto explica los picos negativos que se ven en las siluetas.
+No obstante, debemos recordar que la silueta media obtenida para realizar las tres agrupaciones fue $0,172$, lo que indica una estructura de agrupamiento es débil. Por tanto, los perfiles identificados deben interpretarse como tendencias generales y no como segmentos completamente diferenciados. 
+
+El PAM obliga a asignar a cada observación el medoide más cercano, por lo que si un pasajero tiene características mixtas (por ejemplo, un viajero de negocios que vuela en clase Eco con valoraciones intermedias) puede quedar asignado en el Clúster $1$ por su proximidad puntual a ese grupo, pero puede estar rodeado en el espacio de Gower por muchos pasajeros de otros clústeres.
 
 ### Clustering Jerárquico Aglomerativo
 
-Para contrastar los resultados obtenidos mediante PAM y explorar la estructura de agrupamiento a distintos niveles de granularidad sin fijar el número de clústeres de antemano, aplicamos un **clustering jerárquico aglomerativo** reutilizando la misma matriz de disimilitudes de Gower `d` ($n = 3.000$).
+Para contrastar los resultados obtenidos mediante PAM y explorar la estructura de agrupamiento a distintos niveles de granularidad sin fijar el número de clústeres de antemano, aplicamos un **clustering jerárquico aglomerativo** reutilizando la misma matriz de disimilitudes de Gower `d`.
 
 #### Selección del criterio de enlace
 
@@ -457,16 +557,16 @@ hc_ward <- hclust(d, method = "ward.D2")
 
 plot(hc_ward, labels = FALSE, hang = -1,
      main = "Dendrograma Jerárquico (Distancia de Gower, Método de Ward)",
-     xlab = "Pasajeros muestreados (n = 3.000)",
+     xlab = "Pasajeros muestreados (n = 1500)",
      ylab = "Altura (Disimilitud)")
-rect.hclust(hc_ward, k = 2, border = c("#E41A1C", "#377EB8"))
+rect.hclust(hc_ward, k = 3, border = c("#E41A1C", "#377EB8", "#2ca02c"))
 
 # Corte en k = 2 y tabla cruzada frente a PAM
-cluster_hc <- factor(cutree(hc_ward, k = 2))
+cluster_hc <- factor(cutree(hc_ward, k = 3))
 
 tab_comp <- as.data.frame.matrix(table(cluster, cluster_hc))
-colnames(tab_comp) <- c("1", "2")
-rownames(tab_comp) <- c("1", "2")
+colnames(tab_comp) <- c("1", "2", "3")
+rownames(tab_comp) <- c("1", "2", "3")
 
 esquina_diag <- paste0(
   '<div style="position:relative; width:120px; height:42px; ',
@@ -486,49 +586,53 @@ tab_comp %>%
 
 ### Conclusiones del análisis de agrupamiento
 
-Tras aplicar y comparar las técnicas de agrupamiento no supervisado (PAM y clustering jerárquico aglomerativo con método de Ward) sobre la matriz de disimilitudes de Gower ($n = 3.000$, sin utilizar `satisfaction_v2`), extraemos las siguientes conclusiones:
+Tras aplicar y comparar las técnicas de agrupamiento no supervisado (PAM) y clustering jerárquico aglomerativo (con el método de Ward) sobre la matriz de disimilitudes de Gower ($n = 1500$, sin utilizar `satisfaction_v2`), extraemos las siguientes conclusiones:
 
-1.  **Número óptimo de grupos (**$k = 2$): El máximo de la anchura media de silueta en PAM ($0,16$) señala una partición en **dos grandes conglomerados**, aunque su baja magnitud (estructura débil según Kaufman y Rousseeuw) indica que los pasajeros no forman compartimentos estancos, sino un continuo con dos polos diferenciados. El dendrograma de Ward refuerza esta misma lectura: las últimas fusiones del árbol se producen a alturas muy cercanas entre sí (en torno a $5,5$, $7,1$ y $8,4$), sin un gran salto que delate grupos aislados, por lo que fijamos el corte en $k = 2$ para comparar directamente ambos métodos.
-2.  **Concordancia entre métodos y elección de PAM:** Al cruzar ambas particiones en la tabla de contingencia, se observa una coincidencia del $72,3\%$ ($677 + 1.491 = 2.168$ de $3.000$ pasajeros asignados al mismo perfil en ambos algoritmos), pero descontando el azar la concordancia es solo moderada-baja, lo que refuerza que la estructura de agrupamiento es débil. Seleccionamos **PAM** como partición de referencia por ofrecer grupos más equilibrados ($42,2\%$ vs. $57,8\%$), optimizar globalmente las distancias y proporcionar medoides reales directamente interpretables.
-3.  **Implicación para el aprendizaje supervisado:** El hecho de que los métodos no supervisados separen grupos con tasas de satisfacción tan dispares ($27,7\%$ frente a $73,5\%$), pero con cierto solapamiento en la zona fronteriza, confirma que las variables de perfil y valoración contienen señal discriminante real y justifica el paso a modelos de **aprendizaje supervisado** para predecir con mayor precisión la satisfacción individual.
+1.  **Número óptimo de grupos (**$k = 3$): El máximo de la anchura media de silueta en PAM ($0,172$) señala una partición en **tres grandes conglomerados**, aunque su baja magnitud (estructura débil según Kaufman y Rousseeuw) indica que los pasajeros no forman compartimentos estancos, sino un continuo con tres polos diferenciados. El dendrograma de Ward refuerza esta misma lectura: las últimas fusiones del árbol se producen a alturas muy cercanas entre sí (en torno a $4$, $5$ y $5,7$), sin un gran salto que delate grupos aislados, por lo que fijamos el corte en $k = 3$ para comparar directamente ambos métodos.
+
+2.  **Concordancia entre métodos y elección de PAM:** Al cruzar ambas particiones en la tabla de contingencia, se observa una coincidencia del $70,1\%$ (($1.052$ de $1.500$ pasajeros asignados al mismo perfil en ambos algoritmos), pero descontando el azar la concordancia es solo moderada-baja, lo que refuerza que la estructura de agrupamiento es débil y no del todo separada. Seleccionamos **PAM** como partición de referencia por ofrecer grupos más equilibrados ($35,5\%$, $26,7\%$ y $37,8\%$) entre los tres grupos, optimizar globalmente las distancias y proporcionar medoides reales directamente interpretables.
+
+3.  **Implicación para el aprendizaje supervisado:** El hecho de que los métodos no supervisados separen grupos con tasas de satisfacción tan dispares ($35,5\%$, $26,7\%$ y $37,8\%$), pero con cierto solapamiento en la zona fronteriza, confirma que las variables de perfil y valoración contienen señal discriminante real y justifica el paso a modelos de **aprendizaje supervisado** para predecir con mayor precisión la satisfacción individual.
 
 ::: {.callout-note title="Observación: ¿es alta una concordancia del 72,3 %?"}
-El porcentaje de pasajeros asignados al mismo grupo por ambos métodos (72,3 %) no debe leerse de forma aislada, porque con solo dos clusters una parte del acuerdo se debe al azar.
+El porcentaje de pasajeros asignados al mismo grupo por ambos métodos ($70,1\%$) no debe leerse de forma aislada, porque con solo tres clusters una parte del acuerdo se debe al azar.
 
-Dados los tamaños de los grupos (PAM: 42,2 % y 57,8 %; Ward: 30,7 % y 69,3 %), la coincidencia esperada si ambas particiones fueran independientes sería:
+Dados los tamaños de los grupos (PAM:$27,9\%$, $29,53\%$ y $42,53\%$; Ward: $35,53\%$, $26,6\%$ y $37,8\%$), la coincidencia esperada si ambas particiones fueran independientes sería:
 
-$$0{,}422 \times 0{,}307 + 0{,}578 \times 0{,}693 \approx 0{,}53$$
+$$0{,}279 \times 0{,}3553 + 0{,}2953 \times 0{,}266 + 0{,}4253 \times 0{,}378 \approx 0{,}3384$$
 
-Es decir, **sin ningún acuerdo real ya se coincidiría en un 53 % de los casos**, por lo que el 72,3 % debe compararse con ese 53 % y no con 0. Descontando el azar, el acuerdo es moderado-bajo.
+Es decir, **sin ningún acuerdo real ya se coincidiría en un $33,84\%$ de los casos**, por lo que el $70,1\%$ debe compararse con ese $33,84\%$ y no con $0$. Descontando el azar, el acuerdo es moderado-bajo.
 :::
 
 ## Aprendizaje supervisado
 
-### Planteamiento del problema
-
 A continuación, utilizaremos el aprendizaje supervisado para construir modelos que predigan la satisfacción de los pasajeros a partir de las características de su vuelo y de sus valoraciones a los servicios de la aerolínea.
+
+### Planteamiento del problema
 
 La variable respuesta será `satisfaction_v2`, que distingue entre pasajeros satisfechos y pasajeros neutrales o insatisfechos. Por tanto, es un problema de clasificación.
 
-Utilizaremos las particiones `train`, `test` y `valid` definidas en el análisis anterior.
+Además, utilizaremos las particiones `train`, `test` y `valid` definidas en el análisis anterior.
 
-Antes de empezar, vamos a hacer una serie de comprobaciones.
+Antes de empezar, vamos a hacer una serie de comprobaciones:
 
-Comprobamos las dimensiones de los conjuntos:
+- **Dimensiones de los conjuntos:**
 
 ```{r}
-dim(train)
-dim(test)
-dim(valid)
+dim_train=dim(train)
+cat("dimensión train:", dim_train[1], "\n")
+dim_test=dim(test)
+cat("dimensión test:", dim_test[1], "\n")
+dim_valid=dim(valid)
+cat("dimensión valid:", dim_valid[1], "\n")
 ```
-
-Comprobamos las variables disponibles:
+- **Variables disponibles:**
 
 ```{r}
 names(train)
 ```
 
-Comprobamos la distribución de la variable respuesta:
+- **Distribución de la variable respuesta:**
 
 ```{r}
 table(train$satisfaction_v2)
@@ -538,49 +642,45 @@ table(train$satisfaction_v2)
 
 Para el aprendizaje supervisado, en primer lugar, vamos a aplicar el método de los árboles de decisión para clasificar a los pasajeros según su satisfacción.
 
-En nuestro caso, vamos a construir dos árboles de decisión. En el primero utilizaremos todas las variables originales, mientras que en el segundo usaremos las tres dimensiones obtenidas en la reducción de dimensionalidad.
+En nuestro caso, vamos a construir dos árboles de decisión. En el primero utilizaremos todas las variables originales, mientras que en el segundo usaremos las tres dimensiones obtenidas en la reducción de dimensionalidad que vimos anteriormente. Así vamos a poder comparar la clasificación de los dos árboles y estudiar si la reducción de dimensionalidad conserva suficiente información para predecir la satisfacción de los pasajeros, pese a que obtuvimos que retenía un $36.53\%$ de la información en el caso de reducir a tres dimensiones. 
 
-Así vamos a poder comparar la clasificación de los dos árboles y estudiar si la reducción de dimensionalidad conserva suficiente información para predecir la satisfacción de los pasajeros.
+No obstante, es importante destacar que estas dimensiones las hemos obtenido a partir de una muestra de $1500$ observaciones del `train`, y no de las $12989$ observaciones que tenía originalmente debido a la alta complejidad computacional. Por lo tanto, para comparar los dos árboles, utilizaremos las mismas $1500$ observaciones en ambos casos.
 
-En el análisis MDS hemos reducido la información de los pasajeros a tres dimensiones. Pero, estas dimensiones las hemos obtenido a partir de una muestra de 1500 observaciones del `train`, y no de las 12989 observaciones que tenía originalmente.
-
-Por lo tanto, para comparar los dos árboles, utilizaremos las mismas 1500 observaciones en ambos casos.
-
-En primer lugar recuperamos las 1500 pasajeros de `train` utilizadas en el MDS:
+Obtenemos las variables de esos pasajeros y la variable que queremos predecir, `satisfaction_v2` , para utilizarlas como datos del árbol con las variables originales:
 
 ```{r}
-filas_muestra <- which(completos)[idx]
+vars_excluir_arbol <- c(
+  "seat_comfort", "food_and_drink",
+  "inflight_entertainment", "departure_arrival_time_convenient",
+  "sat", "n_ceros", "retraso_demora", "arrival_delay_in_minutes"
+)
+
+# Recuperamos la variable objetivo de la muestra de 1.500 pasajeros (muestra)
+satisfaccion_muestra <- satisfaccion_completo[idx]
+
+# Montamos el dataset para el árbol con las filas de la muestra (idx)
+# y sin las variables que quieres excluir (manteniendo satisfaction_v2)
+datos_arbol <- train_completo[idx, , drop = FALSE] %>%
+  select(-any_of(vars_excluir_arbol)) %>%
+  mutate(satisfaction_v2 = satisfaccion_muestra)
 ```
 
-Obtenemos las variables de esos pasajeros y la variable que queremos predecir, satisfaction_v2, para utilizarlas como datos del árbol con las variables originales:
-
-```{r}
-datos_arbol <- train[filas_muestra, ] %>%
-  select(-any_of(c("sat", "n_ceros", "retraso_demora",
-                   "arrival_delay_in_minutes")))
-```
-
-Por último, obtenemos los datos para el árbol con las tres dimensiones del MDS y la misma variable, satisfaction_v2:
+Por último, obtenemos los datos para el árbol con las tres dimensiones del MDS y la misma variable, `satisfaction_v2`:
 
 ```{r}
 datos_arbol_mds <- data.frame(
-  Dim1 = mds_final$points[,1],
-  Dim2 = mds_final$points[,2],
-  Dim3 = mds_final$points[,3],
-  satisfaction_v2 = train$satisfaction_v2[filas_muestra]
+  Dim1 = mds_final$points[, 1],
+  Dim2 = mds_final$points[, 2],
+  Dim3 = mds_final$points[, 3],
+  satisfaction_v2 = satisfaccion_completo[idx]
 )
 ```
 
 Creamos los árboles sobre la misma muestra del MDS:
 
 ```{r}
-library(rpart)
-library(rpart.plot)
-
 set.seed(123)
-```
 
-```{r}
 arbol_orig <- rpart(
   satisfaction_v2 ~ .,
   data = datos_arbol,
@@ -594,95 +694,164 @@ arbol_mds <- rpart(
 )
 ```
 
-Comparación de ambos árboles:
+Primero graficamos el árbol de decisión con las varaibles originales
 
 ```{r}
-par(mfrow = c(1, 2))
-rpart.plot(
-  arbol_orig,
-  type = 2, extra = 104, fallen.leaves = TRUE,
-  box.palette = "BuRd", cex = 0.65,
-  main = "Árbol con variables originales"
-)
+op <- par(no.readonly = TRUE)
+on.exit(par(op), add = TRUE)
+par(mar = c(1, 1, 3, 1))
 
 rpart.plot(
+  arbol_orig,
+  type = 2,
+  extra = 104,
+  fallen.leaves = TRUE,
+  box.palette = "BuRd", 
+  shadow.col = NA,
+  nn = TRUE,
+  cex = 0.7,
+  split.cex = 0.75,
+  tweak = 1.0,
+  space = 1.5,
+  gap = 0.08,
+  varlen = 0,
+  faclen = 0,
+  main = "Árbol con variables originales"
+)
+```
+
+Aunque la representación gráfica muestra en primer plano variables como `ease_of_online_booking` o `class`, la importancia global del modelo confirma que los servicios digitales y el perfil de viaje estructuran la mayor parte de la capacidad predictiva. Por su parte, variables como `customer_type` actúan como calificadores locales en hojas más profundas para diferenciar subgrupos específicos dentro de la clase Económica.
+
+Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en linea, suelen esar satisfechos con la aerolinea si han viajado en clase bussines; son muejeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
+
+Por otro lado, si el pasajero a puesto menos de estrellas o cuatro a este servicio, este estará satisfecho si ha puesto $5$ estrellas al servicio de online en la cabina y en el apoyo online y además su vuele no ha sufrido un retraso mayor a $2.1$ unidades de tiempo.
+
+A continuación mostramos el árbol con las tres dimensiones del MDS:
+
+```{r}
+rpart.plot(
   arbol_mds,
-  type = 2, extra = 104, fallen.leaves = TRUE,
-  box.palette = "BuRd", cex = 0.65,
+  type = 2,
+  extra = 104,
+  fallen.leaves = TRUE,
+  box.palette = list("Blues", "Reds"),
+  nn = TRUE,
+  cex = 0.8,
+  tweak = 1.05,
+  space = 0.9,
+  gap = 0.06,
   main = "Árbol con 3 dimensiones MDS"
 )
-par(mfrow = c(1, 1))
 ```
+
+Por otro lado, en este árbol podemos observar que Dimensión $1$ es la variable que realiza la primera división y marca la mayor separación inicial entre clases ($Dim1 >= 0.0011$). Los pasajeros con $Dim1 < 0.0011$ (valores negativos o próximos a cero en la primera dimensión) pasan a la rama derecha, donde predomina la categoría de satisfechos ($80\%$), lo que encaja con lo observado previamente en la proyección tridimensional del MDS. 
+
+Por el contrario, cuando $Dim1 >= 0.0011$, el modelo clasifica mayoritariamente como neutral or dissatisfied ($76\%$ en la hoja 2, con un $47\%$ de la muestra), mientras que $Dim2$ y $Dim3$ actúan en niveles inferiores para matizar los subgrupos de la rama derecha.
 
 #### Comparación del rendimiento
 
 Evaluamos la capacidad predictiva de ambos árboles para comprobar si las tres dimensiones del MDS conservan suficiente información en comparación con las variables originales.
 
-Para ello comparamos el porcentaje de aciertos **exactitud** en la muestra utilizada en el MDS y el **error de validación cruzada** que calcula `rpart`. Además, evaluamos el árbol con variables originales sobre el conjunto `test` para comprobar cómo predice con datos nuevos.
+Para ello comparamos el porcentaje de aciertos (**exactitud**) en la muestra utilizada en el MDS y el **error de validación cruzada** que calcula `rpart`. Además, evaluamos el árbol con variables originales sobre el conjunto `test` para comprobar cómo predice con datos nuevos.
 
 ```{r}
 #| label: arboles-evaluacion
 
-# 1. Predicciones sobre la muestra de entrenamiento 
+# 1. Predicciones sobre la muestra de entrenamiento
 pred_orig_train <- predict(arbol_orig, newdata = datos_arbol, type = "class")
 pred_mds_train  <- predict(arbol_mds,  newdata = datos_arbol_mds, type = "class")
 
 acc_orig_train <- mean(pred_orig_train == datos_arbol$satisfaction_v2)
 acc_mds_train  <- mean(pred_mds_train  == datos_arbol_mds$satisfaction_v2)
 
-# 2. Error relativo de validación cruzada 
+# 2. Error relativo de validación cruzada
 xerror_orig <- min(arbol_orig$cptable[, "xerror"])
 xerror_mds  <- min(arbol_mds$cptable[, "xerror"])
 
-# 3. Comparación de los árboles
+# 3. Tabla comparativa de los árboles
 tabla_comp_arboles <- data.frame(
   Modelo = c("Árbol con variables originales", "Árbol con 3 dimensiones MDS"),
   Predictoras = c(ncol(datos_arbol) - 1, 3),
-  Nodos_terminales = c(sum(arbol_orig$frame$var == "<leaf>"),
-                       sum(arbol_mds$frame$var == "<leaf>")),
+  Nodos_terminales = c(
+    sum(arbol_orig$frame$var == "<leaf>"),
+    sum(arbol_mds$frame$var == "<leaf>")
+  ),
   Exactitud_muestra = round(c(acc_orig_train, acc_mds_train) * 100, 2),
   Error_CV = round(c(xerror_orig, xerror_mds), 3)
 )
 
 knitr::kable(
   tabla_comp_arboles,
-  col.names = c("Modelo", "Nº variables", "Nodos terminales",
-                "Exactitud en muestra (%)", "Error relativo CV (xerror)"),
-  align = "c",
+  digits = 2,
+  format.args = list(big.mark = ".", decimal.mark = ","),
+  col.names = c(
+    "Modelo", "Nº variables", "Nodos terminales",
+    "Exactitud en muestra (%)", "Error relativo CV (xerror)"
+  ),
+  align = c("l", "c", "c", "c", "c"),
   caption = "Comparación de rendimiento entre el árbol original y el árbol sobre MDS"
-)
+) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
 
 # 4. Evaluación del árbol original sobre el conjunto TEST completo
 pred_orig_test <- predict(arbol_orig, newdata = test, type = "class")
 acc_orig_test  <- mean(pred_orig_test == test$satisfaction_v2)
 
-cat("Exactitud del árbol con variables originales en TEST:", round(acc_orig_test * 100, 2), "%\n")
+# Resumen de exactitud en TEST como tabla compacta
+data.frame(
+  Conjunto = "Test",
+  Exactitud = paste0(format(round(acc_orig_test * 100, 2), decimal.mark = ","), "%")
+) %>%
+  knitr::kable(
+    col.names = c("Conjunto de evaluación", "Exactitud"),
+    align = c("c", "c"),
+    caption = "Exactitud del árbol con variables originales en el conjunto test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
 
 # Matriz de confusión en TEST
-as.data.frame.matrix(table(Real = test$satisfaction_v2, Predicho = pred_orig_test)) %>%
+mat_conf <- as.data.frame.matrix(table(Real = test$satisfaction_v2, Predicho = pred_orig_test))
+
+mat_conf %>%
+  mutate(across(where(is.numeric), ~ format(.x, big.mark = ".", decimal.mark = ","))) %>%
   rownames_to_column("Real \\ Predicho") %>%
   knitr::kable(
-    align = "c",
+    align = c("l", rep("c", ncol(mat_conf))),
     caption = "Matriz de confusión del árbol original sobre el conjunto test"
-  )
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  ) %>%
+  add_header_above(c(" " = 1, "Predicho" = ncol(mat_conf)))
 ```
 
 #### Conclusiones de los árboles de decisión
 
 Al comparar los resultados de ambos árboles, obtenemos las siguientes conclusiones:
 
-1.  **El árbol con todas las variables predice mejor:** Con él, obtenemos un **87,13 %** de aciertos en la muestra (con un error de validación cruzada de `0,286`), en comparación con el **81,80 %** del árbol construido con las tres dimensiones del MDS (`xerror = 0,405`).
+1. **El árbol con todas las variables predice mejor:** Con él, obtenemos un **$87,13\%$** de aciertos en la muestra (con un error de validación cruzada de `0,286`), en comparación con el **$81,80\%$** del árbol construido con las tres dimensiones del MDS (`xerror = 0,405`).
 
-2.  **¿Por qué pierde precisión el modelo del MDS?** Podría ser por dos razones principales según lo que obtuvimos en el análisis exploratorio:
+2. **¿Por qué pierde precisión el modelo del MDS?** Podría ser por dos razones principales según lo que obtuvimos en el análisis exploratorio:
 
-    - Para calcular el MDS eliminamos las variables con más ceros (`inflight_entertainment`, `seat_comfort`, `food_and_drink` y `departure_arrival_time_convenient`). Pero, en el EDA vimos que el entretenimiento a bordo y la comodidad del asiento eran las variables más relacionadas con la satisfacción. El árbol original sí puede usarlas, mientras que el del MDS no coge esa información.
-    - Las tres dimensiones del MDS solo recogen el **36,53 %** de la información original y resumen los datos sin mirar la satisfacción, por tanto, perdemos información para separar ambos grupos.
+- Para calcular el MDS eliminamos las variables con más ceros (`inflight_entertainment`, `seat_comfort`, `food_and_drink` y `departure_arrival_time_convenient`). Pero, en el EDA vimos que el entretenimiento a bordo y la comodidad del asiento eran las variables más relacionadas con la satisfacción. El árbol original sí puede usarlas, mientras que el del MDS no coge esa información.
 
-3.  **Buena capacidad para predecir datos nuevos:** al probar el árbol original en `test`, acierta el **85,9 %** (muy cerca del 87,13 % del entrenamiento). Además, según la matriz de confusión, los fallos están repartidos entre ambos grupos: clasifica mal a 1.123 pasajeros insatisfechos y a 1.349 satisfechos de un total de 17.534 pasajeros.
+- Las tres dimensiones del MDS solo recogen el **$36,53\%$** de la información original y resumen los datos sin mirar la satisfacción, por tanto, perdemos información para separar ambos grupos.
+
+3. **Buena capacidad para predecir datos nuevos:** al probar el árbol original en `test`, acierta el **$85,9\%$** (muy cerca del $87,13\%$ del entrenamiento). Además, según la matriz de confusión, los fallos están repartidos entre ambos grupos: clasifica mal a $1.123$ pasajeros insatisfechos y a $1.349$ satisfechos de un total de $17.534$ pasajeros.
 
 ### Random Forest
 
-Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** para evitar estas limitaciones. Además, como ya no usamos la matriz de distancias del MDS, podemos usar el `train` (12.989 pasajeros) y ver qué variables son las más importantes para predecir.
+Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** para evitar estas limitaciones. Además, como ya no usamos la matriz de distancias del MDS, podemos usar el `train` ($12.989$ pasajeros) y ver qué variables son las más importantes para predecir.
 
 ```{r}
 #| label: random-forest-entrenamiento
@@ -784,5 +953,7 @@ as.data.frame.matrix(table(Real = valid$satisfaction_v2, Predicho = pred_rf_vali
 #### Conclusiones del Random Forest
 
 1.  **Mejoramos en comparación con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
+
 2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
+
 3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son **`inflight_entertainment`**, **`seat_comfort`**, **`ease_of_online_booking`** y **`online_support`**. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: la experiencia a bordo y los servicios digitales son las variables que más nos indican si un pasajero está satisfecho con el vuelo o no.
