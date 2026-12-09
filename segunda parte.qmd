@@ -35,6 +35,8 @@ library(kableExtra)
 library(rpart)
 library(rpart.plot)
 library(randomForest)
+library(pROC)
+library(tibble)
 load("datos_procesados.Rdata")
 load("datos.Rdata")
 ```
@@ -106,7 +108,7 @@ round(as.matrix(d)[1:5, 1:5], 2)
 
 Como podemos observar los valores son, en general, bastante bajos, lo que indica que las observaciones son bastante parecidas entre si.
 
-Para poder saber a cuantas dimensiones reduciremos nuestras variables, realizaremos el método con seis dimensiones y visualizaremos sus autovalores.
+Para poder saber a cuantas dimensiones reduciremos nuestras variables, realizaremos el método con varias dimensiones y visualizaremos el procentaje de varianza que recoge.
 
 ```{r}
 # 1. Cálculo inicial para obtener autovalores
@@ -164,7 +166,7 @@ p3 <- round(tabla_porcentajes$Porcentaje_acumulado[3], 1)
 p6 <- round(tabla_porcentajes$Porcentaje_acumulado[6], 1)
 ```
 
-Según la tabla lo ideal sería reducir a seis dimensiones debido que así recogeriamos el `r p6` % de la información de la muestra sin llegar a hacer muy compleja la reducción, sin embargo esto sería muy poco representativo.
+Según la tabla lo ideal sería reducir a seis dimensiones debido que así recogeriamos el `r p6`% de la información de la muestra sin llegar a hacer muy compleja la reducción, sin embargo esto sería muy poco representativo.
 
 Para poder reducir nuestras variasbles de una forma más sencilla, hemos decidio hacer primero la reducción a dos dimensiones y después a tres para mejorar un poco la interpretabilidad, aunque recogeriamos un `r p2` % y `r p3` % de la información respectivamente.
 
@@ -631,100 +633,46 @@ $$0{,}279 \times 0{,}378 + 0{,}2953 \times 0{,}355 + 0{,}4253 \times 0{,}267 \ap
 Es decir, **sin ningún acuerdo real ya se coincidiría en un** $32,4\%$ de los casos, por lo que el $70,1\%$ debe compararse con ese $32,4\%$ y no con $0$. Descontando el azar, el acuerdo es moderado-bajo.
 :::
 
-## Aprendizaje supervisado
+# Aprendizaje supervisado
 
 A continuación, utilizaremos el aprendizaje supervisado para construir modelos que predigan la satisfacción de los pasajeros a partir de las características de su vuelo y de sus valoraciones a los servicios de la aerolínea.
 
-### Planteamiento del problema
+Para este apartado realizaremos varios modelos de árboles de decisión y ramdon forest mediante nuestra partición `train` (o muestras extraidas de este para un mejor rendimiento del problema). Seguidamente pondremos a prueba los modelos mediante la partición `test` y elegiremos el mejor de todos, en el que probaremos al final con la partición `valid`.
 
-La variable respuesta será `satisfaction_v2`, que distingue entre pasajeros satisfechos y pasajeros neutrales o insatisfechos. Por tanto, es un problema de clasificación.
+## Árboles de decisión
 
-Además, utilizaremos las particiones `train`, `test` y `valid` definidas en el análisis anterior.
+Para el aprendizaje supervisado, en primer lugar, vamos a crear **árboles de decisión** para clasificar a los pasajeros según su satisfacción.
 
-Antes de empezar, vamos a hacer una serie de comprobaciones:
+En nuestro caso, vamos a construir dos árboles de decisión: En el primero utilizaremos todas las variables originales, mientras que en el segundo usaremos las tres dimensiones obtenidas en la reducción de dimensionalidad que vimos anteriormente. Así vamos a poder comparar la clasificación de los dos árboles y estudiar si la reducción de dimensionalidad conserva suficiente información para predecir la satisfacción de los pasajeros, pese a que obtuvimos que retenía un $36.53\%$ de la información en el caso de reducir a tres dimensiones.
 
-- **Dimensiones de los conjuntos:**
+No obstante, es importante destacar que estas dimensiones las hemos obtenido a partir de una muestra de $1500$ observaciones del `train`, y no de las $12989$ observaciones que teníamos originalmente debido a la alta complejidad computacional. Por lo tanto, para comparar los dos árboles, utilizaremos las mismas $1500$ observaciones en ambos casos.
 
-```{r}
-dim_train=dim(train)
-cat("dimensión train:", dim_train[1], "\n")
-dim_test=dim(test)
-cat("dimensión test:", dim_test[1], "\n")
-dim_valid=dim(valid)
-cat("dimensión valid:", dim_valid[1], "\n")
-```
-
-- **Variables disponibles:**
+Primero deberemos de crear la base de datos que usaremos para nuestros modelo, este consistirá en las variables que usabamos anteriormente (menos aquellas de servicios que contenian mayormente ceros) y nuestra variable objetivo, `satisfaction_v2`.
 
 ```{r}
-names(train)
+# esto toma la muestra y le añade la columna de satisfaccion
+datos_muestra$satisfaction_v2 <- satisfaccion_completo[idx]
+
+# muestra con el mds
+datos_arbol_mds <- coord
+datos_arbol_mds$satisfaction_v2 <- factor(datos_muestra$satisfaction_v2)
 ```
 
-- **Distribución de la variable respuesta:**
+### Árbol de decisión con las variables originales
 
-```{r}
-table(train$satisfaction_v2)
-```
-
-### Árboles de decisión
-
-Para el aprendizaje supervisado, en primer lugar, vamos a aplicar el método de los árboles de decisión para clasificar a los pasajeros según su satisfacción.
-
-En nuestro caso, vamos a construir dos árboles de decisión. En el primero utilizaremos todas las variables originales, mientras que en el segundo usaremos las tres dimensiones obtenidas en la reducción de dimensionalidad que vimos anteriormente. Así vamos a poder comparar la clasificación de los dos árboles y estudiar si la reducción de dimensionalidad conserva suficiente información para predecir la satisfacción de los pasajeros, pese a que obtuvimos que retenía un $36.53\%$ de la información en el caso de reducir a tres dimensiones.
-
-No obstante, es importante destacar que estas dimensiones las hemos obtenido a partir de una muestra de $1500$ observaciones del `train`, y no de las $12989$ observaciones que tenía originalmente debido a la alta complejidad computacional. Por lo tanto, para comparar los dos árboles, utilizaremos las mismas $1500$ observaciones en ambos casos.
-
-Obtenemos las variables de esos pasajeros y la variable que queremos predecir, `satisfaction_v2` , para utilizarlas como datos del árbol con las variables originales:
-
-```{r}
-vars_excluir_arbol <- c(
-  "seat_comfort", "food_and_drink",
-  "inflight_entertainment", "departure_arrival_time_convenient",
-  "sat", "n_ceros", "retraso_demora", "arrival_delay_in_minutes"
-)
-
-# Recuperamos la variable objetivo de la muestra de 1.500 pasajeros (muestra)
-satisfaccion_muestra <- satisfaccion_completo[idx]
-
-# Montamos el dataset para el árbol con las filas de la muestra (idx)
-# y sin las variables que quieres excluir (manteniendo satisfaction_v2)
-datos_arbol <- train_completo[idx, , drop = FALSE] %>%
-  select(-any_of(vars_excluir_arbol)) %>%
-  mutate(satisfaction_v2 = satisfaccion_muestra)
-```
-
-Por último, obtenemos los datos para el árbol con las tres dimensiones del MDS y la misma variable, `satisfaction_v2`:
-
-```{r}
-datos_arbol_mds <- data.frame(
-  Dim1 = mds_final$points[, 1],
-  Dim2 = mds_final$points[, 2],
-  Dim3 = mds_final$points[, 3],
-  satisfaction_v2 = satisfaccion_completo[idx]
-)
-```
-
-Creamos los árboles sobre la misma muestra del MDS:
+Primero realizaremos el árbol de decisión con nuestras variables originales y lo graficaremos.
 
 ```{r}
 set.seed(123)
 
+#arbol
 arbol_orig <- rpart(
   satisfaction_v2 ~ .,
-  data = datos_arbol,
+  data = datos_muestra,
   method = "class"
 )
 
-arbol_mds <- rpart(
-  satisfaction_v2 ~ .,
-  data = datos_arbol_mds,
-  method = "class"
-)
-```
-
-Primero graficamos el árbol de decisión con las variables originales
-
-```{r}
+#grafica
 op <- par(no.readonly = TRUE)
 on.exit(par(op), add = TRUE)
 par(mar = c(1, 1, 3, 1))
@@ -752,11 +700,21 @@ Aunque la representación gráfica muestra en primer plano variables como `ease_
 
 Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en linea, suelen esar satisfechos con la aerolinea si han viajado en clase business; son muejeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
 
-Por otro lado, si el pasajero ha puesto menos de 4 estrellas a este servicio, solo se le clasifica como satisfecho si ha valorado con 5 estrellas tanto al servicio online en la cabina como al apoyo online y además su vuelo no ha sufrido un retraso mayor a $2.1$ unidades de tiempo (que son unos 7 minutos).
+Por otro lado, si el pasajero ha puesto menos de 4 estrellas a este servicio, solo se le clasifica como satisfecho si ha valorado con 5 estrellas tanto al servicio online en la cabina como al apoyo online y además su vuelo no ha sufrido un retraso mayor a $2.1$ unidades de tiempo (que son unos 7 minutos)
+
+### Árbol de decisión con la reducción de dimensionalidad MDS
 
 A continuación mostramos el árbol con las tres dimensiones del MDS:
 
 ```{r}
+# arbol
+arbol_mds <- rpart(
+  satisfaction_v2 ~ .,
+  data = datos_arbol_mds,
+  method = "class"
+)
+
+# graficos
 rpart.plot(
   arbol_mds,
   type = 2,
@@ -772,30 +730,215 @@ rpart.plot(
 )
 ```
 
-Por otro lado, en este árbol podemos observar que Dimensión $1$ es la variable que realiza la primera división y marca la mayor separación inicial entre clases ($Dim1 >= 0.0011$). Los pasajeros con $Dim1 < 0.0011$ (valores negativos o próximos a cero en la primera dimensión) pasan a la rama derecha, donde predomina la categoría de satisfechos ($80\%$), lo que encaja con lo observado previamente en la proyección tridimensional del MDS.
+Por otro lado, en este árbol podemos observar que Dimensión $1$ es la variable que realiza la primera división y marca la mayor separación inicial entre clases ($Dim1 \geq 0.0011$). Los pasajeros con $Dim1 < 0.0011$ (valores negativos o próximos a cero en la primera dimensión) pasan a la rama derecha, donde predomina la categoría de satisfechos ($80\%$), lo que encaja con lo observado previamente en la proyección tridimensional del MDS.
 
-Por el contrario, cuando $Dim1 >= 0.0011$, el modelo clasifica mayoritariamente como neutral or dissatisfied ($76\%$ en la hoja 2, con un $47\%$ de la muestra), mientras que $Dim2$ y $Dim3$ actúan en niveles inferiores para matizar los subgrupos de la rama derecha.
+Por el contrario, cuando $Dim1 \geq 0.0011$, el modelo clasifica mayoritariamente como neutral or dissatisfied ($76\%$ en la hoja 2, con un $47\%$ de la muestra), mientras que $Dim2$ y $Dim3$ actúan en niveles inferiores para matizar los subgrupos de la rama derecha.
 
-#### Comparación del rendimiento
+## Random Forest
 
-Evaluamos la capacidad predictiva de ambos árboles para comprobar si las tres dimensiones del MDS conservan suficiente información en comparación con las variables originales.
+Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** usando $200$ árboles para evitar estas limitaciones. 
 
-Para ello comparamos el porcentaje de aciertos (**exactitud**) en la muestra utilizada en el MDS y el **error de validación cruzada** que calcula `rpart`. Además, evaluamos el árbol con variables originales sobre el conjunto `test` para comprobar cómo predice con datos nuevos.
+Además, como ya no usamos la matriz de distancias del MDS, podemos usar el conjunto `train` completo ($12.989$ pasajeros) y ver qué variables son las más importantes para predecir. En este caso no realizaremos otro random forest usando las dimensiones del MDS para evitar la alta complejidad que implica calcular la matriz de distancias de Gower.
 
 ```{r}
-#| label: arboles-evaluacion
+#| label: random-forest-entrenamiento
+set.seed(123)
 
-# 1. Predicciones sobre la muestra de entrenamiento
-pred_orig_train <- predict(arbol_orig, newdata = datos_arbol, type = "class")
-pred_mds_train  <- predict(arbol_mds,  newdata = datos_arbol_mds, type = "class")
+## datos 
+servicios_rf <- setdiff(servicios, c("seat_comfort", "food_and_drink",
+                                   "satisfaction_v2", "inflight_entertainment",
+                                   "departure_arrival_time_convenient"))
+train_rf <- train %>%
+  select(-any_of(c("seat_comfort", "food_and_drink",
+                   "inflight_entertainment", "departure_arrival_time_convenient",
+                   "arrival_delay_in_minutes", "n_ceros", "retraso_demora", "sat"))) %>%
+  mutate(across(all_of(servicios_rf), ~ na_if(., 0)),
+         departure_delay_in_minutes = log1p(departure_delay_in_minutes))
 
-acc_orig_train <- mean(pred_orig_train == datos_arbol$satisfaction_v2)
-acc_mds_train  <- mean(pred_mds_train  == datos_arbol_mds$satisfaction_v2)
+# miramos que filas son no tiene na 
+completos=complete.cases(train_rf)
+# nos quedamos solo con las filas completas y con los servicios que son de servicion_mds y los estandarizamos
+train_completo_rf=train_rf[completos,]
+train_completo_rf$satisfaction_v2 <- factor(train_completo_rf$satisfaction_v2)
 
-# 2. Error relativo de validación cruzada
+## Random Forest
+p <- ncol(train_completo_rf) - 1
+
+rf <- randomForest(
+  satisfaction_v2 ~ .,
+  data = train_completo_rf,
+  ntree = 200,
+  mtry = max(1, floor(sqrt(p))),
+  nodesize = 5,
+  importance = TRUE
+)
+
+print(rf)
+plot(rf, main = "Evolución del error OOB")
+importance(rf)
+varImpPlot(rf, main = "Importancia de variables")
+```
+
+El modelo random forest alcanza una tasa de error OOB del $11,03\%$, lo que quiere decir que tiene una exactitud OOB de $88,97\%$. Al observar la matriz de confusión, podemos ver que para los clientes satisfechos tenemos una tasa de error deo $7,96\%$ para los clientes insatisfechos o neutrales hacia la aerolinea ($5394$ aciertos frente a $467$ fallos), mientras que un $13,56\%$ de error para aquellos satisfechos ($960$ fallos frente a $6118  $ fallos). Esto indica que el bosque clasifica mejor a los clientes no satisfechos y, en menor medida, a aquellos satisfechos, sin embargo las tasas de error se mantienen bajas en ambos casos.
+
+Al fijarnos en la curva de evolución OBB, podemos ver que durante los primeros veinticinto árboles más o menos hay un descenso de este error y a partir de de ese momento se estabiliza. Esto nos índica que realizar el RF con $200$ árboles ha sido una buena idea ya que nos garantiza una convergencia del modelo.
+
+En cuanto a la importancia de las variables nos fjaremos en el `MeanDecreaseAccuracy`y MeanDecreaseGini`:
+
+-**Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor inportancia. Entonces en nuestro caso, las varibles principales serian `gender`, `customers_type`, `type_of_travel`, `online_support` y `checking_service`.
+
+-**Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa varaible a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `gender`, `customers_type`, `online_support` y `ease_of_online_booking`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
+
+Como podemos ver en la tercera gráfica, casi todas las variables siguen una distribución parecida en impritancia según ambos puntos de vista.
+
+## Comparación del rendimiento de los modelos
+
+A continuación compararemos los modelos para ver cual funcioan major, para ello usaremos la partición `test`.
+
+Primero haremos el test con el árbol de decisión con variable originales.
+
+```{r}
+# preparamos test
+test_prueba <- test %>%
+  select(-any_of(c("seat_comfort", "food_and_drink",
+                   "inflight_entertainment", "departure_arrival_time_convenient",
+                   "arrival_delay_in_minutes", "n_ceros", "retraso_demora", "sat"))) %>%
+  mutate(across(all_of(servicios_rf), ~ na_if(., 0)),
+         departure_delay_in_minutes = log1p(departure_delay_in_minutes))
+
+# miramos que filas son no tiene na 
+completos=complete.cases(test_prueba)
+# nos quedamos solo con las filas completas y con los servicios que son de servicion_mds y los estandarizamos
+test_completo=test_prueba[completos,]
+test_completo$satisfaction_v2 <- factor(test_completo$satisfaction_v2)
+
+# Predicciones sobre la muestra de entrenamiento
+pred_orig_train <- predict(arbol_orig, newdata = datos_muestra, type = "class")
+acc_orig_train <- mean(pred_orig_train == datos_muestra$satisfaction_v2)
+
+# Error relativo de validación cruzada
 xerror_orig <- min(arbol_orig$cptable[, "xerror"])
-xerror_mds  <- min(arbol_mds$cptable[, "xerror"])
 
+# Evaluación del árbol original sobre el conjunto TEST completo
+pred_orig_test <- predict(arbol_orig, newdata = test_completo, type = "class")
+acc_orig_test  <- mean(pred_orig_test == test_completo$satisfaction_v2)
+
+# Resumen de exactitud en Muestra y Test como tabla compacta
+data.frame(
+  Conjunto = c("Muestra train", "Test"),
+  Exactitud = c(
+    paste0(format(round(acc_orig_train * 100, 2), decimal.mark = ","), "%"),
+    paste0(format(round(acc_orig_test  * 100, 2), decimal.mark = ","), "%")
+  )
+) %>%
+  knitr::kable(
+    col.names = c("Conjunto de evaluación", "Exactitud"),
+    align = c("c", "c"),
+    caption = "Exactitud del árbol con variables originales en muestra y test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
+
+# Matriz de confusión en TEST
+mat_conf <- as.data.frame.matrix(table(Real = test_completo$satisfaction_v2, Predicho = pred_orig_test))
+
+mat_conf %>%
+  mutate(across(where(is.numeric), ~ format(.x, big.mark = ".", decimal.mark = ","))) %>%
+  rownames_to_column("Real") %>%
+  knitr::kable(
+    align = c("l", rep("c", ncol(mat_conf))),
+    caption = "Matriz de confusión del árbol original sobre el conjunto test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  ) %>%
+  add_header_above(c(" " = 1, "Predicho" = ncol(mat_conf)))
+```
+
+Como podemos observar en la primera tabla, nuestro árbol de decisión con variable originales tiene una exactitud de $84,53\%$, mientras que en nuestro conjunto test tiene una del $82,19\%$, lo cual no es una diferencia poco considerable.
+
+Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $14338$ clientes, siendo  $6774$ insatisfechos y $7564$ satisfechos. Por otro lado, falla al clasificar $3106$ clientes, donde $1130$ son clientes insatistisfechos pero los etiqueta como satisfechos y $1976$ son satisfechos y los etiqueta como insatisfechos.
+
+A continuación probaremos nuestro árbol con dimensiones MDS. Debido a que nuestro conjunto test tiene $17444$ observaciones, tomaremos una muestra de $1500$ observaciones para poder hacer la reducción de dimensionalidad MDS.
+
+```{r}
+# 1. Creamos el MDS de test (muestra de 1.500 filas)
+set.seed(1234)
+idx1 <- sample(seq_len(nrow(test_completo)), size = 1500)
+datos_muestra_test <- test_completo[idx1, ]
+
+vars_mds_test <- setdiff(names(datos_muestra_test), "satisfaction_v2")
+d1 <- daisy(datos_muestra_test[, vars_mds_test, drop = FALSE], metric = "gower")
+
+mds_final_test <- cmdscale(d1, k = 3, eig = TRUE)
+coord_test <- as.data.frame(mds_final_test$points)
+colnames(coord_test) <- c("Dim1", "Dim2", "Dim3")
+
+# Añadimos la satisfacción a coord_test
+coord_test$satisfaction_v2 <- datos_muestra_test$satisfaction_v2
+
+# 2. Predicciones y exactitud en muestra train y muestra test
+pred_mds_train <- predict(arbol_mds, newdata = datos_arbol_mds, type = "class")
+acc_mds_train  <- mean(pred_mds_train == datos_arbol_mds$satisfaction_v2)
+
+xerror_mds <- min(arbol_mds$cptable[, "xerror"])
+
+pred_mds_test <- predict(arbol_mds, newdata = coord_test, type = "class")
+acc_mds_test  <- mean(pred_mds_test == coord_test$satisfaction_v2)
+
+# 3. Tabla de exactitud
+data.frame(
+  Conjunto = c("Muestra train", "Muestra test (n = 1.500)"),
+  Exactitud = c(
+    paste0(format(round(acc_mds_train * 100, 2), decimal.mark = ","), "%"),
+    paste0(format(round(acc_mds_test  * 100, 2), decimal.mark = ","), "%")
+  )
+) %>%
+  knitr::kable(
+    col.names = c("Conjunto de evaluación", "Exactitud"),
+    align = c("c", "c"),
+    caption = "Exactitud del árbol con dimensiones MDS en muestra y test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
+
+# 4. Matriz de confusión
+mat_conf_mds <- as.data.frame.matrix(
+  table(Real = coord_test$satisfaction_v2, Predicho = pred_mds_test)
+)
+
+mat_conf_mds %>%
+  mutate(across(where(is.numeric), ~ format(.x, big.mark = ".", decimal.mark = ","))) %>%
+  rownames_to_column("Real") %>%
+  knitr::kable(
+    align = c("l", rep("c", ncol(mat_conf_mds))),
+    caption = "Matriz de confusión del árbol con dimensiones MDS sobre muestra test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  ) %>%
+  add_header_above(c(" " = 1, "Predicho" = ncol(mat_conf_mds)))
+```
+
+Como podemos observar en la primera tabla, nuestro árbol de decisión usando la reducción de dimensionalidad tiene una exactitud de $81,8\%$, sin embargo en nuestra muestra del conjunto test tiene una del $23,6\%$, lo cual no es una diferencia muy considerable.
+
+Este resultado tiene sentido ya que como vimo anteriormente esta reducción recogía muy poca variabilidad en nuestros datos, sin embargo al ver que hay una cierta disposición en los puntos a la hora de graficarlos, decidimos entrenar el modelo para ver que podría ocurrir.
+
+Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $354$ clientes, siendo  $179$ insatisfechos y $175$ satisfechos. Por otro lado, falla al clasificar $1146$ clientes, donde $513$ son clientes insatistisfechos pero los etiqueta como satisfechos y $633$ son satisfechos y los etiqueta como insatisfechos.
+
+A continuación presentamos una tabla resumen con los resultados obtenidos al evaluar con el train:
+
+```{r}
 # 3. Tabla comparativa de los árboles
 tabla_comp_arboles <- data.frame(
   Modelo = c("Árbol con variables originales", "Árbol con 3 dimensiones MDS"),
@@ -824,20 +967,34 @@ knitr::kable(
     full_width = FALSE,
     position = "center"
   )
+```
 
-# 4. Evaluación del árbol original sobre el conjunto TEST completo
-pred_orig_test <- predict(arbol_orig, newdata = test, type = "class")
-acc_orig_test  <- mean(pred_orig_test == test$satisfaction_v2)
+Por último evaluaremos el random forest:
 
-# Resumen de exactitud en TEST como tabla compacta
+```{r}
+# 1. Predicciones y exactitud en la muestra de entrenamiento
+pred_rf_train <- predict(modelo_rf, newdata = train_completo_rf, type = "class")
+acc_rf_train  <- mean(pred_rf_train == train_completo_rf$satisfaction_v2)
+
+# Error OOB del Random Forest (si usaste el paquete randomForest)
+oob_rf <- tail(modelo_rf$err.rate[, "OOB"], 1)
+
+# 2. Evaluación del Random Forest sobre el conjunto TEST completo
+pred_rf_test <- predict(modelo_rf, newdata = test_completo, type = "class")
+acc_rf_test  <- mean(pred_rf_test == test_completo$satisfaction_v2)
+
+# 3. Resumen de exactitud en Muestra y Test como tabla compacta
 data.frame(
-  Conjunto = "Test",
-  Exactitud = paste0(format(round(acc_orig_test * 100, 2), decimal.mark = ","), "%")
+  Conjunto = c("Muestra train", "Test"),
+  Exactitud = c(
+    paste0(format(round(acc_rf_train * 100, 2), decimal.mark = ","), "%"),
+    paste0(format(round(acc_rf_test  * 100, 2), decimal.mark = ","), "%")
+  )
 ) %>%
   knitr::kable(
     col.names = c("Conjunto de evaluación", "Exactitud"),
     align = c("c", "c"),
-    caption = "Exactitud del árbol con variables originales en el conjunto test"
+    caption = "Exactitud del Random Forest en muestra y test"
   ) %>%
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
@@ -845,25 +1002,109 @@ data.frame(
     position = "center"
   )
 
-# Matriz de confusión en TEST
-mat_conf <- as.data.frame.matrix(table(Real = test$satisfaction_v2, Predicho = pred_orig_test))
+# 4. Matriz de confusión en TEST
+mat_conf_rf <- as.data.frame.matrix(
+  table(Real = test_completo$satisfaction_v2, Predicho = pred_rf_test)
+)
 
-mat_conf %>%
+mat_conf_rf %>%
   mutate(across(where(is.numeric), ~ format(.x, big.mark = ".", decimal.mark = ","))) %>%
-  rownames_to_column("Real \\ Predicho") %>%
+  rownames_to_column("Real") %>%
   knitr::kable(
-    align = c("l", rep("c", ncol(mat_conf))),
-    caption = "Matriz de confusión del árbol original sobre el conjunto test"
+    align = c("l", rep("c", ncol(mat_conf_rf))),
+    caption = "Matriz de confusión del Random Forest sobre el conjunto test"
   ) %>%
   kable_styling(
     bootstrap_options = c("striped", "hover", "condensed"),
     full_width = FALSE,
     position = "center"
   ) %>%
-  add_header_above(c(" " = 1, "Predicho" = ncol(mat_conf)))
+  add_header_above(c(" " = 1, "Predicho" = ncol(mat_conf_rf)))
+
 ```
 
-#### Conclusiones de los árboles de decisión
+Como podemos observar en la primera tabla, nuestro árbol de decisión usando la reducción de dimensionalidad tiene una exactitud de $99,1\%$, sin embargo en nuestra muestra del conjunto test tiene una del $88,6\%$, lo cual no es una diferencia considerable.
+
+Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $15456$ clientes, siendo  $7111$ insatisfechos y $8345$ satisfechos. Por otro lado, falla al clasificar $1988$ clientes, donde $7111$ son clientes insatistisfechos pero los etiqueta como satisfechos y $8345$ son satisfechos y los etiqueta como insatisfechos.
+
+Finalmente para ver que modelo es el mejor utilizaremos la curva ROC:
+
+```{r}
+# 1. Definir la clase positiva 
+clase_pos <- levels(test_completo$satisfaction_v2)[2]
+
+# 2. Probabilidades predichas para la clase positiva en cada modelo
+prob_orig <- predict(arbol_orig, newdata = test_completo, type = "prob")[, clase_pos]
+prob_mds  <- predict(arbol_mds,  newdata = coord_test,    type = "prob")[, clase_pos]
+prob_rf   <- predict(modelo_rf,  newdata = test_completo, type = "prob")[, clase_pos]
+
+# 3. Objetos ROC y cálculo del AUC
+roc_orig <- roc(response = test_completo$satisfaction_v2, predictor = prob_orig, levels = levels(test_completo$satisfaction_v2), direction = "<")
+roc_mds  <- roc(response = coord_test$satisfaction_v2,    predictor = prob_mds,  levels = levels(coord_test$satisfaction_v2),    direction = "<")
+roc_rf   <- roc(response = test_completo$satisfaction_v2, predictor = prob_rf,   levels = levels(test_completo$satisfaction_v2), direction = "<")
+
+auc_orig <- as.numeric(auc(roc_orig))
+auc_mds  <- as.numeric(auc(roc_mds))
+auc_rf   <- as.numeric(auc(roc_rf))
+
+# 4. Gráfico comparativo con ggroc
+etiquetas_roc <- c(
+  paste0("Árbol original (AUC = ", format(round(auc_orig, 3), decimal.mark = ","), ")"),
+  paste0("Árbol MDS (AUC = ",      format(round(auc_mds,  3), decimal.mark = ","), ")"),
+  paste0("Random Forest (AUC = ",  format(round(auc_rf,   3), decimal.mark = ","), ")")
+)
+
+ggroc(
+  list(
+    "Árbol original" = roc_orig,
+    "Árbol MDS"      = roc_mds,
+    "Random Forest"  = roc_rf
+  ),
+  legacy.axes = TRUE,
+  linewidth = 1
+) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "gray50") +
+  scale_color_manual(
+    values = c("#1f77b4", "#ff7f0e", "#2ca02c"),
+    labels = etiquetas_roc
+  ) +
+  labs(
+    title = "Comparación de curvas ROC en el conjunto test",
+    x = "Tasa de falsos positivos (1 - Especificidad)",
+    y = "Tasa de verdaderos positivos (Sensibilidad)",
+    color = "Modelo"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "vertical",
+    plot.title = element_text(hjust = 0.5, face = "bold")
+  )
+
+# 5. Tabla resumen con Exactitud en Test y AUC de los tres modelos
+data.frame(
+  Modelo = c("Árbol original", "Árbol MDS (n = 1.500)", "Random Forest"),
+  Exactitud_Test = paste0(
+    format(round(c(acc_orig_test, acc_mds_test, acc_rf_test) * 100, 2), decimal.mark = ","),
+    "%"
+  ),
+  AUC = format(round(c(auc_orig, auc_mds, auc_rf), 3), decimal.mark = ",")
+) %>%
+  knitr::kable(
+    col.names = c("Modelo", "Exactitud en test", "Área bajo la curva (AUC)"),
+    align = c("l", "c", "c"),
+    caption = "Comparación global de rendimiento y capacidad discriminante (AUC) en test"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "center"
+  )
+```
+
+ESCRIBIR 
+
+## Conclusiones de los árboles de decisión
 
 Al comparar los resultados de ambos árboles, obtenemos las siguientes conclusiones:
 
@@ -877,87 +1118,15 @@ Al comparar los resultados de ambos árboles, obtenemos las siguientes conclusio
 
 3.  **Buena capacidad para predecir datos nuevos:** al probar el árbol original en `test`, acierta el $85,9\%$ (muy cerca del $87,13\%$ del entrenamiento). Además, según la matriz de confusión, los fallos están repartidos entre ambos grupos: clasifica mal a $1.123$ pasajeros insatisfechos y a $1.349$ satisfechos de un total de $17.534$ pasajeros.
 
-### Random Forest
+## Conclusiones del Random Forest
 
-Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** para evitar estas limitaciones. Además, como ya no usamos la matriz de distancias del MDS, podemos usar el `train` ($12.989$ pasajeros) y ver qué variables son las más importantes para predecir.
+1.  **Mejoramos en comparación con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
 
-```{r}
-#| label: random-forest-entrenamiento
+2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
 
-library(randomForest)
+3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son **`inflight_entertainment`**, **`seat_comfort`**, **`ease_of_online_booking`** y **`online_support`**. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: la experiencia a bordo y los servicios digitales son las variables que más nos indican si un pasajero está satisfecho con el vuelo o no.
 
-set.seed(123)
-
-datos_train_rf <- train %>%
-  select(-any_of(c("sat", "n_ceros", "retraso_demora", "arrival_delay_in_minutes")))
-
-datos_train_rf$satisfaction_v2 <- factor(datos_train_rf$satisfaction_v2)
-
-arbol_completo <- rpart(
-  satisfaction_v2 ~ .,
-  data = datos_train_rf,
-  method = "class"
-)
-
-modelo_rf <- randomForest(
-  satisfaction_v2 ~ .,
-  data = datos_train_rf,
-  ntree = 300,
-  importance = TRUE
-)
-
-print(modelo_rf)
-```
-
-#### Comprobación con el conjunto test
-
-Comprobamos cómo funciona el Random Forest con los pasajeros del conjunto `test`, comparándolo con los árboles de decisión anteriores, y analizamos qué variables son más importantes para las predicciones.
-
-```{r}
-#| label: random-forest-evaluacion
-#| fig-width: 8
-#| fig-height: 5
-
-# 1. Predicciones en TEST (17.534 observaciones)
-pred_arbol_comp_test <- predict(arbol_completo, newdata = test, type = "class")
-pred_rf_test         <- predict(modelo_rf, newdata = test, type = "class")
-
-acc_arbol_comp_test <- mean(pred_arbol_comp_test == test$satisfaction_v2)
-acc_rf_test         <- mean(pred_rf_test == test$satisfaction_v2)
-
-# Tabla comparativa de modelos en TEST
-tabla_modelos_test <- data.frame(
-  Modelo = c("Árbol de decisión (muestra MDS, n = 1.500)",
-             "Árbol de decisión (train completo, n = 12.989)",
-             "Random Forest (train completo, n = 12.989)"),
-  Exactitud_Test = round(c(acc_orig_test, acc_arbol_comp_test, acc_rf_test) * 100, 2)
-)
-
-knitr::kable(
-  tabla_modelos_test,
-  col.names = c("Modelo", "Exactitud en TEST (%)"),
-  align = "c",
-  caption = "Comparación de rendimiento sobre el conjunto test"
-)
-
-# 2. Matriz de confusión del Random Forest en TEST
-as.data.frame.matrix(table(Real = test$satisfaction_v2, Predicho = pred_rf_test)) %>%
-  rownames_to_column("Real \\ Predicho") %>%
-  knitr::kable(
-    align = "c",
-    caption = "Matriz de confusión del Random Forest sobre el conjunto test"
-  )
-
-# 3. Gráfico de importancia de variables (Índice de Gini)
-varImpPlot(
-  modelo_rf,
-  type = 2,
-  n.var = 12,
-  main = "Variables más importantes (Índice de Gini - Random Forest)"
-)
-```
-
-#### Validación con el conjunto valid
+## Validación del mejor modelo
 
 Por último, evaluamos el Random Forest en el conjunto `valid` (99.357 observaciones que no se han usado en ningún paso anterior) para comprobar su comportamiento con datos nuevos.
 
@@ -978,27 +1147,21 @@ as.data.frame.matrix(table(Real = valid$satisfaction_v2, Predicho = pred_rf_vali
   )
 ```
 
-#### Conclusiones del Random Forest
+HACER LA VALIDACION CON EL VALID Y EL RF 
 
-1.  **Mejoramos en comparación con un árbol individual:** al entrenar con todo el conjunto `train` (12.989 pasajeros), un solo árbol de decisión pasa del **85,90 %** al **87,56 %** de aciertos en `test`. Pero, con Random Forest, el porcentaje de aciertos es el **94,10 %** en `test`, reduciendo a menos de la mitad los pasajeros mal clasificados (484 insatisfechos y 551 satisfechos de 17.534 vuelos).
 
-2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **99.357 pasajeros** de `valid`, mantiene el porcentaje de aciertos del **94,16 %**, confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
-
-3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son **`inflight_entertainment`**, **`seat_comfort`**, **`ease_of_online_booking`** y **`online_support`**. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: la experiencia a bordo y los servicios digitales son las variables que más nos indican si un pasajero está satisfecho con el vuelo o no.
-
-## Trabajo a futuro
+# Trabajo a futuro
 
 Con más tiempo, habríamos profundizado en los siguientes aspectos, que surgen de las limitaciones encontradas a lo largo del análisis.
 
-### Datos y preprocesado
+## Datos y preprocesado
 
-- **Tratar los ceros de las valoraciones de otra forma.** Nos hubiera gustado estudiar qué significan realmente los 0  en las valoraciones (¿no aplica?, ¿no responde?) e imputarlo o codificarlo como categoría aparte, en lugar de descartar información.
+- **Tratar los ceros de las valoraciones de otra forma.** Nos hubiera gustado estudiar qué significan realmente los 0 en las valoraciones (¿no aplica?, ¿no responde?) e imputarlo o codificarlo como categoría aparte, en lugar de descartar información.
 
-### Clustering
+## Clustering
 
 - **Validar la estabilidad de la partición.** El número óptimo de grupos pasó de 2 a 3 al reducir la muestra, lo que indica una estructura débil. Nos hubiera gustado repetir el análisis con distintas semillas y submuestras y medir cuánto cambian los grupos.
 
-
-### Planteamiento
+## Planteamiento
 
 - Las valoraciones de servicio se recogen después del vuelo, por lo que el modelo sirve para **explicar y detectar** la insatisfacción, no para anticiparla. Un trabajo futuro útil sería construir un modelo que prediga la satisfacción solo con información disponible antes del vuelo.
