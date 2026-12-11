@@ -389,7 +389,7 @@ Por lo tanto, la partición en tres grupos la estudiaremos como un resumen de la
 
 Este resultado es coherente con el EDA de la práctica anterior, donde observamos que la satisfacción depende simultáneamente de numerosos factores relacionados con el tipo de viaje, la clase, la fidelización y diversas valoraciones de servicio. Por ello, es razonable que los pasajeros formen un continuo de perfiles en lugar de grupos completamente aislados.
 
-A continuación, realizaremos el agrupamiento y graficaremos la partición final y su proyección sobre el MDS en tres dimensiones:
+A continuación, realizaremos el agrupamiento y lo representaremos gráficamente la partición final y su proyección sobre el MDS en tres dimensiones:
 
 ```{r}
 # CLUSTER FINAL
@@ -707,7 +707,7 @@ datos_arbol_mds$satisfaction_v2 <- factor(datos_muestra$satisfaction_v2)
 
 #### Árbol de decisión con las variables originales
 
-Primero realizaremos el árbol de decisión con nuestras variables originales y lo graficaremos.
+Primero realizaremos el árbol de decisión con nuestras variables originales y lo representaremos gráficamente.
 
 ```{r}
 #| fig-width: 14
@@ -757,7 +757,7 @@ knitr::kable(
 
 Aunque la representación gráfica muestra en primer plano variables como `ease_of_online_booking` o `class`, la importancia global del modelo confirma que los servicios digitales y el perfil de viaje estructuran la mayor parte de la capacidad predictiva. Por su parte, variables como `customer_type` actúan como calificadores locales en hojas más profundas para diferenciar subgrupos específicos dentro de la clase Económica.
 
-Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en linea, suelen estar satisfechos con la aerolínea si han viajado en clase business; son mujeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
+Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en línea, suelen estar satisfechos con la aerolínea si han viajado en clase business; son mujeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
 
 Por otro lado, si el pasajero ha puesto menos de 4 estrellas a este servicio, solo se le clasifica como satisfecho si ha valorado con 5 estrellas tanto al servicio online en la cabina como al apoyo online y además su vuelo no ha sufrido un retraso mayor a $2.1$ unidades de tiempo (que son unos 7 minutos)
 
@@ -846,11 +846,11 @@ El modelo random forest alcanza una tasa de error OOB del $11,03\%$, lo que quie
 
 Al fijarnos en la curva de evolución OOB, observamos que durante los primeros veinticinco árboles el error desciende rápidamente y a partir de ese momento se estabiliza. Esto nos índica que realizar el RF con $200$ árboles ha sido una buena idea ya que nos garantiza una convergencia del modelo.
 
-En cuanto a la importancia de las variables nos fijaremos en el `MeanDecreaseAccuracy`y `MeanDecreaseGini`:
+En cuanto a la importancia de las variables nos fijaremos en el `MeanDecreaseAccuracy,` y `MeanDecreaseGini`:
 
 - **Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor importancia. Entonces en nuestro caso, las variables principales serian `customer_type`, `gender`, `type_of_travel` y `checkin_service`.
 
-- **Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa varaible a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
+- **Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa variable a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
 
 Como podemos ver en el gráfico de la Importancia de las Variables, aunque el orden exacto varía ligeramente entre ambos criterios, los mismos factores (perfil del pasajero y calidad de los servicios digitales) encabezan la importancia desde ambos puntos de vista.
 
@@ -1256,7 +1256,7 @@ Como se observa en la tabla anterior, al entrenar un único árbol de decisión 
 
 2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **98.913 pasajeros** de `valid`, mantiene un porcentaje de aciertos del **89,02 %** (y un AUC de `0,953`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos. Según la matriz de confusión final en validación, solo clasifica mal a `3.565` pasajeros insatisfechos y a `7.294` satisfechos.
 
-3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son `easy_of_online_booking`, `online_support`, `customer_type` y `gender`. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: el perfil del pasajero y la calidad de los servicios digitales son los factores que más determinan la satisfacción con el vuelo.
+3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: el perfil del pasajero y la calidad de los servicios digitales son los factores que más determinan la satisfacción con el vuelo.
 
 ### Validación del mejor modelo
 
