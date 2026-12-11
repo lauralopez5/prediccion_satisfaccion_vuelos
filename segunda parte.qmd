@@ -304,8 +304,8 @@ Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha in
 
 ### Conclusiones de los análisis
 
-| | PCA | MDS (Gower) |
-|---|---|---|
+|   | PCA | MDS (Gower) |
+|------------------------|------------------------|------------------------|
 | Tipo de variables | Numéricas (categóricas como dummies) | Cualquier tipo, sin transformar |
 | Variabilidad retenida | 12 componentes: 83,9 %; las 3 primeras: 39,8 % | 3 dimensiones: 36,5 % |
 | Interpretación | Cargas directamente interpretables | Sin cargas: los ejes se interpretan a posteriori |
@@ -317,7 +317,6 @@ Como se ve en la última fila muestra, las técnicas se aplicaron sobre datos di
 **Elegimos el MDS** porque el resto del trabajo se apoya en la distancia de Gower: es la que usamos en el clustering, de modo que el MDS permite visualizar el mismo espacio en el que se forman los grupos (y colorear los clústeres sobre él), y además trata de forma adecuada los distintos tipos de variable, sin el artificio de las dummies, que inflan el número de variables y se tratan como continuas. La desventaja es que es menos interpretable y no proyecta pasajeros nuevos de forma directa.
 
 **Limitaciones.** Tres dimensiones retienen solo el 36,5 % de la variabilidad, por lo que sirven para visualizar y explorar, no como un resumen fiel de los datos. Además, el MDS se calculó sobre una muestra de 1.500 de los 12.989 pasajeros de `train` y excluyendo cuatro variables (asiento, comida, entretenimiento y horario) por sus ceros.
-
 
 ## Clustering
 
@@ -800,7 +799,7 @@ Por el contrario, cuando $Dim1 \geq 0.0011$, el modelo clasifica mayoritariament
 
 ### Random Forest
 
-Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** usando $200$ árboles para evitar estas limitaciones. 
+Los árboles de decisión son fáciles de entender pero tienen limitaciones, si hacemos cambios en los datos se modifica el árbol y tienden al sobreajuste. Por lo tanto, vamos a realizar un **Random Forest** usando $200$ árboles para evitar estas limitaciones.
 
 Además, como ya no usamos la matriz de distancias del MDS, podemos usar el conjunto `train` completo ($12.989$ pasajeros) y ver qué variables son las más importantes para predecir. En este caso no realizaremos otro random forest usando las dimensiones del MDS para evitar la alta complejidad que implica calcular la matriz de distancias de Gower.
 
@@ -926,7 +925,7 @@ mat_conf %>%
 
 Como podemos observar en la primera tabla, nuestro árbol de decisión con variable originales tiene una exactitud de $84,53\%$, mientras que en nuestro conjunto test tiene una del $82,19\%$, lo cual no es una diferencia poco considerable.
 
-Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $14338$ clientes, siendo  $6774$ insatisfechos y $7564$ satisfechos. Por otro lado, falla al clasificar $3106$ clientes, donde $1130$ son clientes insatisfechos pero los etiqueta como satisfechos y $1976$ son satisfechos y los etiqueta como insatisfechos.
+Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $14338$ clientes, siendo $6774$ insatisfechos y $7564$ satisfechos. Por otro lado, falla al clasificar $3106$ clientes, donde $1130$ son clientes insatisfechos pero los etiqueta como satisfechos y $1976$ son satisfechos y los etiqueta como insatisfechos.
 
 A continuación probaremos nuestro árbol con dimensiones MDS. Debido a que nuestro conjunto test tiene $17444$ observaciones, tomaremos una muestra de $1500$ observaciones para poder hacer la reducción de dimensionalidad MDS.
 
@@ -1016,7 +1015,7 @@ Como podemos observar en la primera tabla, nuestro árbol de decisión usando la
 
 Este resultado tiene sentido ya que como vimos anteriormente esta reducción recogía muy poca variabilidad en nuestros datos. Pero, al ver que hay una cierta disposición en los puntos a la hora de graficarlos, decidimos entrenar el modelo para ver qué podría ocurrir.
 
-Con respecto a la matriz de confusión sobre las $1500$ observaciones de `test`, el modelo acierta en la clasificación $1.190$ clientes ($558$ insatisfechos y $632$ satisfechos) y falla en $310$ ($134$ insatisfechos clasificados como satisfechos y $176$ satisfechos clasificados como insatisfechos). Aunque su rendimiento es ligeramente inferior al del árbol con variables originales ($82,19\%$) debido a que las tres dimensiones del MDS se construyen de forma no supervisada y recogen solo el $36,53\%$ de la variabilidad total, mantiene una capacidad predictiva sólida. 
+Con respecto a la matriz de confusión sobre las $1500$ observaciones de `test`, el modelo acierta en la clasificación $1.190$ clientes ($558$ insatisfechos y $632$ satisfechos) y falla en $310$ ($134$ insatisfechos clasificados como satisfechos y $176$ satisfechos clasificados como insatisfechos). Aunque su rendimiento es ligeramente inferior al del árbol con variables originales ($82,19\%$) debido a que las tres dimensiones del MDS se construyen de forma no supervisada y recogen solo el $36,53\%$ de la variabilidad total, mantiene una capacidad predictiva sólida.
 
 A continuación presentamos una tabla resumen con los resultados obtenidos al evaluar con el train:
 
@@ -1192,13 +1191,13 @@ data.frame(
 
 La comparación de las curvas ROC y la tabla resumen confirman una clara jerarquía en la capacidad discriminante de los tres modelos evaluados sobre el conjunto `test`:
 
-- **Random Forest (`AUC = `r format(round(auc_rf, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_rf_test * 100, 2), decimal.mark = ",")` %):** Es el modelo ganador. Su curva (en magenta y trazo continuo) se aproxima notablemente a la esquina superior izquierda, lo que indica que logra una sensibilidad muy elevada manteniendo una tasa de falsos positivos muy baja. Al combinar 200 árboles entrenados sobre todo el conjunto `train`, supera ampliamente a los modelos individuales.
+- \*\*Random Forest (`AUC =`r format(round(auc_rf, 3), decimal.mark = ",")\``; exactitud del`r format(round(acc_rf_test \* 100, 2), decimal.mark = ",")`%):** Es el modelo ganador. Su curva (en magenta y trazo continuo) se aproxima notablemente a la esquina superior izquierda, lo que indica que logra una sensibilidad muy elevada manteniendo una tasa de falsos positivos muy baja. Al combinar 200 árboles entrenados sobre todo el conjunto`train\`, supera ampliamente a los modelos individuales.
 
-- **Árbol de decisión con variables originales (`AUC = `r format(round(auc_orig, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_orig_test * 100, 2), decimal.mark = ",")` %):** Ofrece un rendimiento notablemente bueno teniendo en cuenta su sencillez y que fue entrenado únicamente con la muestra de 1.500 pasajeros. Su curva (en azul y trazo discontinuo) se mantiene muy por encima de la diagonal aleatoria, aunque por debajo del Random Forest debido a la mayor varianza propia de un único árbol.
+- **Árbol de decisión con variables originales (`AUC =`r format(round(auc_orig, 3), decimal.mark = ",")\``; exactitud del`r format(round(acc_orig_test \* 100, 2), decimal.mark = ",")\` %):** Ofrece un rendimiento notablemente bueno teniendo en cuenta su sencillez y que fue entrenado únicamente con la muestra de 1.500 pasajeros. Su curva (en azul y trazo discontinuo) se mantiene muy por encima de la diagonal aleatoria, aunque por debajo del Random Forest debido a la mayor varianza propia de un único árbol.
 
-- **Árbol de decisión con dimensiones MDS (`AUC = `r format(round(auc_mds, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_mds_test * 100, 2), decimal.mark = ",")` %):** Tras proyectar la muestra de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), su curva ROC (en naranja y trazo punto-raya) se sitúa claramente por encima de la diagonal aleatoria ($AUC = 0,5$) y ofrece un rendimiento sólido. Queda ligeramente por debajo del árbol con variables originales ($AUC = 0,842$) debido a que las tres dimensiones resumen las distancias de forma no supervisada y recogen un $36,53\%$ de la variabilidad original, pero demuestra que el modelo generaliza de forma coherente sobre datos nuevos.
+- **Árbol de decisión con dimensiones MDS (`AUC =`r format(round(auc_mds, 3), decimal.mark = ",")\``; exactitud del`r format(round(acc_mds_test \* 100, 2), decimal.mark = ",")\` %):** Tras proyectar la muestra de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), su curva ROC (en naranja y trazo punto-raya) se sitúa claramente por encima de la diagonal aleatoria ($AUC = 0,5$) y ofrece un rendimiento sólido. Queda ligeramente por debajo del árbol con variables originales ($AUC = 0,842$) debido a que las tres dimensiones resumen las distancias de forma no supervisada y recogen un $36,53\%$ de la variabilidad original, pero demuestra que el modelo generaliza de forma coherente sobre datos nuevos.
 
-En consecuencia, seleccionamos el **Random Forest** como mejor modelo predictivo para someterlo a la validación final con el conjunto `valid`. 
+En consecuencia, seleccionamos el **Random Forest** como mejor modelo predictivo para someterlo a la validación final con el conjunto `valid`.
 
 ### Conclusiones de los árboles de decisión
 
@@ -1206,9 +1205,9 @@ Al comparar los resultados de ambos árboles, obtenemos las siguientes conclusio
 
 1.  **El árbol con todas las variables predice mejor:** Con él, obtenemos un $84,53\%$ de aciertos en la muestra (con un error de validación cruzada de `0,376`), en comparación con el $81,80\%$ del árbol construido con las tres dimensiones del MDS (`xerror = 0,405`).
 
-2. **¿Por qué pierde algo de precisión el modelo MDS?** Aunque las variables con exceso de ceros (`inflight_entertainment`, `seat_comfort`, `food_and_drink` y `departure_arrival_time_convenient`) se excluyeron previamente en el preprocesamiento para ambos modelos, el árbol MDS pierde algo de capacidad discriminante porque las tres dimensiones resumen la estructura de distancias de forma no supervisada (sin tener en cuenta la variable objetivo `satisfaction_v2`) y recogen solo el $36,53\%$ de la variabilidad original.
+2.  **¿Por qué pierde algo de precisión el modelo MDS?** Aunque las variables con exceso de ceros (`inflight_entertainment`, `seat_comfort`, `food_and_drink` y `departure_arrival_time_convenient`) se excluyeron previamente en el preprocesamiento para ambos modelos, el árbol MDS pierde algo de capacidad discriminante porque las tres dimensiones resumen la estructura de distancias de forma no supervisada (sin tener en cuenta la variable objetivo `satisfaction_v2`) y recogen solo el $36,53\%$ de la variabilidad original.
 
-3. **Buena capacidad de generalización en test:** al evaluar sobre datos nuevos, el árbol original alcanza un $82,19\% $ de exactitud ($AUC = 0,842$), muy próximo al $84,53\%$ de entrenamiento (clasificando mal a 1.130 pasajeros insatisfechos y a 1.976 satisfechos de un total de 17.444). Por su parte, al proyectar la muestra de 1.500 observaciones de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), el árbol MDS obtiene un $79,33\%$ de exactitud ($AUC = 0,794$), un resultado muy cercano al $81,80\%$ obtenido en entrenamiento que confirma que la proyección mantiene su capacidad predictiva.
+3.  **Buena capacidad de generalización en test:** al evaluar sobre datos nuevos, el árbol original alcanza un \$82,19% \$ de exactitud ($AUC = 0,842$), muy próximo al $84,53\%$ de entrenamiento (clasificando mal a 1.130 pasajeros insatisfechos y a 1.976 satisfechos de un total de 17.444). Por su parte, al proyectar la muestra de 1.500 observaciones de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), el árbol MDS obtiene un $79,33\%$ de exactitud ($AUC = 0,794$), un resultado muy cercano al $81,80\%$ obtenido en entrenamiento que confirma que la proyección mantiene su capacidad predictiva.
 
 ```{r}
 # Entrenamos un árbol individual con TODO train_completo_rf (12.939 filas)
@@ -1253,11 +1252,11 @@ Como se observa en la tabla anterior, al entrenar un único árbol de decisión 
 
 ### Conclusiones del Random Forest
 
-1. **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,70 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
+1.  **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,70 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
 
-2. **Buena generalización en `valid`:** al evaluar el modelo sobre los **98.913 pasajeros** de `valid`, mantiene un porcentaje de aciertos del **89,02 %** (y un AUC de `0,953`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos. Según la matriz de confusión final en validación, solo clasifica mal a `3.565` pasajeros insatisfechos y a `7.294` satisfechos.
+2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **98.913 pasajeros** de `valid`, mantiene un porcentaje de aciertos del **89,02 %** (y un AUC de `0,953`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos. Según la matriz de confusión final en validación, solo clasifica mal a `3.565` pasajeros insatisfechos y a `7.294` satisfechos.
 
-3. **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son `easy_of_online_booking`, `online_support`, `customer_type` y `gender`. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: el perfil del pasajero y la calidad de los servicios digitales son los factores que más determinan la satisfacción con el vuelo.
+3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son `easy_of_online_booking`, `online_support`, `customer_type` y `gender`. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: el perfil del pasajero y la calidad de los servicios digitales son los factores que más determinan la satisfacción con el vuelo.
 
 ### Validación del mejor modelo
 
@@ -1390,3 +1389,4 @@ Para este trabajo se ha usado la inteligencia artificial como medio de apoyo en 
 
 - **Código:** ejecutamos todo el código sobre nuestros datos y comprobamos que funcionaba y que los resultados eran coherentes con las tablas y los gráficos generados.
 - **Conceptos:** contrastamos las técnicas con los apuntes de la asignatura.
+- **Redacción:** releímos el trabajo para comprobar la cohesión de cada uno de los puntos.
