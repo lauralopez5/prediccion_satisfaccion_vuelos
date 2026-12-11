@@ -1191,7 +1191,7 @@ data.frame(
 
 La comparación de las curvas ROC y la tabla resumen confirman una clara jerarquía en la capacidad discriminante de los tres modelos evaluados sobre el conjunto `test`:
 
-- \*\*Random Forest (`AUC =`r format(round(auc_rf, 3), decimal.mark = ",")\``; exactitud del`r format(round(acc_rf_test \* 100, 2), decimal.mark = ",")`%):** Es el modelo ganador. Su curva (en magenta y trazo continuo) se aproxima notablemente a la esquina superior izquierda, lo que indica que logra una sensibilidad muy elevada manteniendo una tasa de falsos positivos muy baja. Al combinar 200 árboles entrenados sobre todo el conjunto`train\`, supera ampliamente a los modelos individuales.
+- **Random Forest (AUC = `r format(round(auc_rf, 3), decimal.mark = ",")`; exactitud del `r format(round(acc_rf_test * 100, 2), decimal.mark = ",")` %):** Es el modelo ganador. Su curva (en magenta y trazo continuo) se aproxima notablemente a la esquina superior izquierda, lo que indica que logra una sensibilidad muy elevada manteniendo una tasa de falsos positivos muy baja. Al combinar 200 árboles entrenados sobre todo el conjunto `train`, supera ampliamente a los modelos individuales.
 
 - **Árbol de decisión con variables originales (`AUC =`r format(round(auc_orig, 3), decimal.mark = ",")\``; exactitud del`r format(round(acc_orig_test \* 100, 2), decimal.mark = ",")\` %):** Ofrece un rendimiento notablemente bueno teniendo en cuenta su sencillez y que fue entrenado únicamente con la muestra de 1.500 pasajeros. Su curva (en azul y trazo discontinuo) se mantiene muy por encima de la diagonal aleatoria, aunque por debajo del Random Forest debido a la mayor varianza propia de un único árbol.
 
