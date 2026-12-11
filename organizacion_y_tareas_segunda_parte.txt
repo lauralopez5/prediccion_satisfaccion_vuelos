@@ -17,5 +17,5 @@ Por separado, las tareas asignadas a cada una fueron:
 
 Al terminar cada una su parte, se realizaron las siguientes tareas:
 - Laura: añadió la adaptación para personas daltónicas (cambio de código, de colores mencionados en texto y creación de apartado sobre esta adaptación), redactó las conclusiones generales, el apartado de inteligencia artificial y el trabajo a futuro. Tambien corrigió pequeños fallos detectados al leer el qmd.
-- Paula:
-- Gabriela:
+- Paula: añadió correcciones en el clustering y en el aprendizaje supervisado. 
+- Gabriela: corrigió erratas del qmd y las relacionadas con la redacción del trabajo. Además, añadió cambios en el apartado de inteligencia artificial.

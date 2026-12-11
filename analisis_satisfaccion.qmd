@@ -7,6 +7,7 @@ format:
     toc: true
     toc-depth: 5
     toc-location: left
+    embed-resources: true
     toc-title: "Menú desplegable"
     code-fold: true
     code-tools: true
