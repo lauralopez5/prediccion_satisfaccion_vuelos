@@ -40,6 +40,10 @@ load("datos_procesados.Rdata")
 load("datos.Rdata")
 ```
 
+::: {.callout-note title="Contexto de la entrega"}
+Este documento corresponde a la segunda parte de la práctica (reducción de dimensionalidad, clustering y aprendizaje supervisado). El análisis exploratorio de datos (EDA) y el preprocesamiento inicial completo pueden consultarse en los archivos **`analisis_satisfaccion.qmd`** (y su versión compilada **`analisis_satisfaccion.html`**) incluidos en la raíz de este mismo proyecto.
+:::
+
 ## Punto de partida y planteamiento del análisis
 
 El análisis exploratorio de los datos realizado en el trabajo anterior nos ha permitido comprender mejor la estructura de la muestra y seleccionar las variables que utilizaremos para construir un modelo predictivo que sea capaz de identificar si un pasajero está satisfecho o insatisfecho con su experiencia de vuelo.
@@ -305,7 +309,7 @@ Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha in
 ### Conclusiones de los análisis
 
 |   | PCA | MDS (Gower) |
-|------------------------|------------------------|------------------------|
+|----|----|----|
 | Tipo de variables | Numéricas (categóricas como dummies) | Cualquier tipo, sin transformar |
 | Variabilidad retenida | 12 componentes: 83,9 %; las 3 primeras: 39,8 % | 3 dimensiones: 36,5 % |
 | Interpretación | Cargas directamente interpretables | Sin cargas: los ejes se interpretan a posteriori |
@@ -803,7 +807,6 @@ Los árboles de decisión son fáciles de entender pero tienen limitaciones, si 
 
 Además, como ya no usamos la matriz de distancias del MDS, podemos usar el conjunto `train` completo ($12.989$ pasajeros válidos tras el preprocesamiento) y ver qué variables son las más importantes para predecir. En este caso no realizaremos otro random forest usando las dimensiones del MDS para evitar la alta complejidad que implica calcular la matriz de distancias de Gower.
 
-
 ```{r}
 #| label: random-forest-entrenamiento
 set.seed(123)
@@ -874,9 +877,9 @@ Como podemos ver en el gráfico de la Importancia de las Variables, aunque el or
 
 A continuación compararemos el rendimiento de los tres modelos entrenados utilizando la partición `test` para seleccionar el más adecuado sin contaminar el conjunto de validación final. Para evaluar y contrastar su eficacia, empleamos tres métricas complementarias:
 
-* **Exactitud (*Accuracy*):** mide el porcentaje global de pasajeros correctamente clasificados. Resulta una métrica adecuada y fiable en nuestro problema porque las dos clases de la variable objetivo (`satisfaction_v2`) están bastante equilibradas (aproximadamente un 54,7 % de clientes satisfechos frente a un 45,3 % de neutrales o insatisfechos).
-* **Matriz de confusión:** desglosa los aciertos y errores por categoría, permitiéndonos distinguir entre falsos positivos (pasajeros insatisfechos clasificados erróneamente como satisfechos) y falsos negativos (pasajeros satisfechos clasificados como insatisfechos).
-* **Curva ROC y área bajo la curva (AUC):** evalúan la capacidad discriminante global de cada modelo a través de todos los posibles umbrales de probabilidad, ofreciendo una comparación robusta entre los árboles individuales y el Random Forest.
+- **Exactitud (*Accuracy*):** mide el porcentaje global de pasajeros correctamente clasificados. Resulta una métrica adecuada y fiable en nuestro problema porque las dos clases de la variable objetivo (`satisfaction_v2`) están bastante equilibradas (aproximadamente un 54,7 % de clientes satisfechos frente a un 45,3 % de neutrales o insatisfechos).
+- **Matriz de confusión:** desglosa los aciertos y errores por categoría, permitiéndonos distinguir entre falsos positivos (pasajeros insatisfechos clasificados erróneamente como satisfechos) y falsos negativos (pasajeros satisfechos clasificados como insatisfechos).
+- **Curva ROC y área bajo la curva (AUC):** evalúan la capacidad discriminante global de cada modelo a través de todos los posibles umbrales de probabilidad, ofreciendo una comparación robusta entre los árboles individuales y el Random Forest.
 
 Primero haremos el test con el árbol de decisión con variables originales.
 
@@ -1272,9 +1275,9 @@ Como se observa en la tabla anterior, al entrenar un único árbol de decisión 
 
 ### Conclusiones del Random Forest
 
-1. **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,80 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
+1.  **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,80 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
 
-2. **Buena generalización en `valid`:** al evaluar el modelo en el apartado siguiente sobre los **98.913 pasajeros** válidos de `valid`, mantiene un porcentaje de aciertos en torno al **89 %** (y un AUC superior a `0,95`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
+2.  **Buena generalización en `valid`:** al evaluar el modelo en el apartado siguiente sobre los **98.913 pasajeros** válidos de `valid`, mantiene un porcentaje de aciertos en torno al **89 %** (y un AUC superior a `0,95`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos.
 
 3.  **Coherencia con el análisis anterior:** las variables más importantes según el índice de Gini son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`. Esto coincide con lo que vimos en el análisis exploratorio y en los árboles de decisión: el perfil del pasajero y la calidad de los servicios digitales son los factores que más determinan la satisfacción con el vuelo.
 
