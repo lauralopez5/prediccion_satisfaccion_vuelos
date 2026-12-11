@@ -44,7 +44,7 @@ load("datos.Rdata")
 
 El análisis exploratorio de los datos realizado en el trabajo anterior nos ha permitido comprender mejor la estructura de la muestra que nos servirá para poder realizar a continuación un modelo predictivo que nos indique si un pasajero estará satisfecho o insatisfecho con su futuro vuelo.
 
-Las principales conclusiones a las que hemos llegado son:
+Las principales conclusiones a las que llegamos son:
 
 - **Redundancia entre retrasos:** `arrival_delay_in_minutes` aporta prácticamente la misma información que `departure_delay_in_minutes` (r = 0,96). Conservamos ambas variables en los datos, pero en esta entrega utilizamos solo la de salida para no duplicar información.
 
@@ -56,7 +56,7 @@ Las principales conclusiones a las que hemos llegado son:
 
 - **Fidelidad:** los clientes fieles valoran mejor los servicios digitales, sobre todo el soporte online.
 
-**Limitaciones:** el significado del valor 0 en las valoraciones no está documentado y en ocasiones se comporta como una nota alta (6.1.2.); la relación casi determinista entre el asiento y la satisfacción y el patrón de la P5 son poco habituales en datos reales y podría sugerir que el conjunto está generado o manipulado.
+**Limitaciones:** el significado del valor 0 en las valoraciones no está documentado y en ocasiones se comporta como una nota alta (6.1.2. del html del EDA); la relación casi determinista entre el asiento y la satisfacción y el patrón de la P5 son poco habituales en datos reales y podría sugerir que el conjunto está generado o manipulado.
 
 ### Accesibilidad visual y adaptación para el daltonismo
 
@@ -68,9 +68,9 @@ En este apartado aplicamos dos técnicas de reducción de dimensionalidad: el an
 
 ### PCA
 
-El PCA trabaja con variables numéricas, así que convertimos las variables categóricas en variables dummies (eliminando una categoría de referencia), lo que deja 22 variables numéricas, y estandarizamos todas ellas. La primera componente explica solo el $18,3\%$ de la varianza y el scree plot decae de forma gradual, sin un codo claro. Por ello, optamos por retener 12 componentes, que acumulan el $83,9\%$ de la varianza y superan con holgura el $80\%$ (con 11 se llega al $81,1\%$).
+El PCA trabaja con variables numéricas, así que convertimos las variables categóricas en variables dummies (eliminando una categoría de referencia), lo que deja 22 variables numéricas, y estandarizamos todas ellas. La primera componente explica solo el $18,3\%$ de la varianza y el scree plot decae de forma gradual. Por ello, optamos por retener 12 componentes, que acumulan el $83,9\%$ de la varianza y superan con holgura el $80\%$.
 
-A continuación podemos observar la matriz de rotación de las componentes principales para ilustrar el problema:
+A continuación, podemos observar la matriz de rotación de las componentes principales:
 
 ```{r}
 cols_explicativas_cat <- c("gender", "customer_type", "type_of_travel", "class")
@@ -849,11 +849,11 @@ Al fijarnos en la curva de evolución OOB, observamos que durante los primeros v
 
 En cuanto a la importancia de las variables nos fijaremos en el `MeanDecreaseAccuracy`y `MeanDecreaseGini`:
 
-- **Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor inportancia. Entonces en nuestro caso, las varibles principales serian `gender`, `customers_type`, `type_of_travel`, `online_support` y `checking_service`.
+- **Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor inportancia. Entonces en nuestro caso, las varibles principales serian `customer_type`, `gender`, `type_of_travel` y `checkin_service`.
 
-- **Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa varaible a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `gender`, `customers_type`, `online_support` y `ease_of_online_booking`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
+- **Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa varaible a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
 
-Como podemos ver en la tercera gráfica, casi todas las variables siguen una distribución parecida en impritancia según ambos puntos de vista.
+Como podemos ver en el gráfico de la Importancia de las Variables, aunque el orden exacto varía ligeramente entre ambos criterios, los mismos factores (perfil del pasajero y calidad de los servicios digitales) encabezan la importancia desde ambos puntos de vista.
 
 ### Comparación del rendimiento de los modelos
 
