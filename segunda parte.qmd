@@ -575,15 +575,13 @@ as.data.frame.matrix(round(prop.table(table(perfil$cluster, perfil$customer_type
 
 Los conglomerados obtenidos presentan diferencias claras sobre todo en cuanto a **valoración de servicios** y **clase / tipo de viaje**:
 
-- El cluster $1$ está formado principalmente por pasajeros de clase Económica ($75\%$), con una proporción superior de viajes por negocios ($75\%$) frente a viajes de negocios ($25\%$). Además, existe una mayor presencia de hombres ($60\%$). En este grupo predominan los pasajeros neutrales o insatisfechos, que representan el $83,1\%$ de las observaciones.
+- El cluster $1$ está formado principalmente por pasajeros de clase Económica ($63\%$), con una proporción superior de viajes por negocios ($74,5\%$) frente a viajes personales ($25,5\%$). Además, existe una mayor presencia de hombres ($64,9\%$). En este grupo predominan los pasajeros neutrales o insatisfechos, que representan el $83,1\%$ de las observaciones.
 
-- El cluster $2$ agrupa mayoritariamente pasajeros de clase económica ($80\%$) y viajeros por temas personales ($75\%$). También destaca una mayor proporción de mujeres ($74\%$). En este conglomerado predominan claramente los pasajeros satisfechos, que representan el $53,7\%$ de las observaciones.
+- El cluster $2$ agrupa mayoritariamente pasajeros de clase económica ($85,1\%$) y viajeros por temas personales ($76,7\%$). También destaca una mayor proporción de mujeres ($70,7\%$). En este conglomerado predominan los pasajeros satisfechos, aunque tampoco en gran proporción dado que representan el $53,7\%$ de las observaciones.
 
-- El cluster $3$ contiene principalmente pasajeros de la clase business ($80\%$) y viajeros por temas de negocios (siendo casi el $100\%$). Por otro lado, hay ligeramente una mayor proporción de hombres que de mujeres en este grupo. Finalmente, el $77,6\%$ de este grupo son pasajeros satisfechos con la aerolínea.
+- El cluster $3$ contiene principalmente pasajeros de la clase business ($86,1\%$) y viajeros por temas de negocios (siendo casi el $100\%$). Por otro lado, hay ligeramente una mayor proporción de hombres que de mujeres en este grupo. Finalmente, el $77,6\%$ de este grupo son pasajeros satisfechos con la aerolínea.
 
-Las variables relacionadas con la fidelización presentan porcentajes muy similares en el segundo y tercer cluster ($87,6\%$ y $82,9\%$ de clientes satisfechos respectivamente), mientras que este es más diferente en el primer cluster ($28,6\%$), por lo que no parecen desempeñar, a grandes rasgos, un papel relevante en la separación de los conglomerados.
-
-Además los tres grupos no parecen presentar muy mucha diferencia en cuanto a las valoraciones de sus servicios, siendo el grupo $1$ el que peores valoraciones suele poner y el $2$ el que mejores.
+Las variables relacionadas con la fidelización presentan porcentajes muy similares en el segundo y tercer cluster ($87,6\%$ y $82,9\%$ de clientes fieles respectivamente), mientras que este es ligeramente inferior en el primer cluster ($71,4\%$), por lo que no parecen desempeñar, a grandes rasgos, un papel relevante en la separación de los conglomerados.
 
 Por ello, podemos identificar los siguientes perfiles:
 
@@ -595,7 +593,7 @@ Por ello, podemos identificar los siguientes perfiles:
 
 Estos resultados son coherentes con las conclusiones obtenidas durante el EDA, donde observamos que la satisfacción estaba estrechamente relacionada con la calidad de los servicios ofrecidos, el tipo de viaje y la clase en la que viajaba el pasajero.
 
-No obstante, debemos recordar que la silueta media obtenida para realizar las tres agrupaciones fue $0,166$, lo que indica una estructura de agrupamiento es débil. Por tanto, los perfiles identificados deben interpretarse como tendencias generales y no como segmentos completamente diferenciados.
+No obstante, debemos recordar que la silueta media obtenida para realizar las tres agrupaciones fue $0,166$, lo que indica una estructura de agrupamiento débil. Por tanto, los perfiles identificados deben interpretarse como tendencias generales y no como segmentos completamente diferenciados.
 
 El PAM obliga a asignar a cada observación el medoide más cercano, por lo que si un pasajero tiene características mixtas (por ejemplo, un viajero de negocios que vuela en clase Eco con valoraciones intermedias) puede quedar asignado en el Clúster $1$ por su proximidad puntual a ese grupo, pero puede estar rodeado en el espacio de Gower por muchos pasajeros de otros clústeres.
 
@@ -713,6 +711,9 @@ datos_arbol_mds$satisfaction_v2 <- factor(datos_muestra$satisfaction_v2)
 Primero realizaremos el árbol de decisión con nuestras variables originales y lo graficaremos.
 
 ```{r}
+#| fig-width: 14
+#| fig-height: 7
+
 set.seed(123)
 
 #arbol
@@ -721,6 +722,11 @@ arbol_orig <- rpart(
   data = datos_muestra,
   method = "class"
 )
+
+# dividir "neutral or dissatisfied" en 2 líneas y evitar solapes
+ajustar_etiqueta <- function(x, labs, digits, varlen) {
+  gsub("neutral or dissatisfied", "neutral or\ndissatisfied", labs)
+}
 
 #grafica
 op <- par(no.readonly = TRUE)
@@ -735,11 +741,11 @@ rpart.plot(
   box.palette = list("Blues", "Oranges"), 
   shadow.col = NA,
   nn = TRUE,
-  cex = 0.7,
-  split.cex = 0.75,
+  cex = 0.72,
+  split.cex = 0.78,
   tweak = 1.0,
-  space = 1.5,
-  gap = 0.08,
+  space = 1.2,
+  gap = 0.05,
   varlen = 0,
   faclen = 0,
   main = "Árbol con variables originales"
