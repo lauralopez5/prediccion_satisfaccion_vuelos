@@ -42,7 +42,7 @@ load("datos.Rdata")
 
 ## Punto de partida y planteamiento del análisis
 
-El análisis exploratorio de los datos realizado en el trabajo anterior nos ha permitido comprender mejor la estructura de la muestra que nos servirá para poder realizar a continuación un modelo predictivo que nos indique si un pasajero estará satisfecho o insatisfecho con su futuro vuelo.
+El análisis exploratorio de los datos realizado en el trabajo anterior nos ha permitido comprender mejor la estructura de la muestra y seleccionar las variables que utilizaremos para construir un modelo predictivo que sea capaz de identificar si un pasajero está satisfecho o insatisfecho con su experiencia de vuelo.
 
 Las principales conclusiones a las que llegamos son:
 
@@ -1252,7 +1252,7 @@ Como se observa en la tabla anterior, al entrenar un único árbol de decisión 
 
 ### Conclusiones del Random Forest
 
-1.  **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,70 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
+1.  **Mejoramos en comparación con un árbol individual (en igualdad de condiciones):** mientras que el árbol entrenado inicialmente con `1.500` pasajeros, lograba un **82,19 %** en `test`, al entrenar un único árbol de decisión con todo el conjunto `train` (`12.939` pasajeros) alcanza un **83,75 %** de aciertos en `test`. Sin embargo, al combinar `200` árboles mediante Random Forest sobre esos mismos `12.939` pasajeros, la exactitud en `test` sube hasta el **88,70 %** (con un AUC de `0,95`), demostrando que la mejora se debe al método de ensamblado y no solo al mayor tamaño muestral.
 
 2.  **Buena generalización en `valid`:** al evaluar el modelo sobre los **98.913 pasajeros** de `valid`, mantiene un porcentaje de aciertos del **89,02 %** (y un AUC de `0,953`), confirmando que el modelo no está sobreajustado y funciona bien con datos nuevos. Según la matriz de confusión final en validación, solo clasifica mal a `3.565` pasajeros insatisfechos y a `7.294` satisfechos.
 
