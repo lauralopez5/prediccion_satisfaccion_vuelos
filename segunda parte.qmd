@@ -7,6 +7,7 @@ format:
     toc: true
     toc-depth: 5
     toc-location: left
+    embed-resources: true
     toc-title: "Menú desplegable"
     code-fold: true
     code-tools: true
@@ -57,11 +58,63 @@ Las principales conclusiones a las que hemos llegado son:
 
 **Limitaciones:** el significado del valor 0 en las valoraciones no está documentado y en ocasiones se comporta como una nota alta (6.1.2.); la relación casi determinista entre el asiento y la satisfacción y el patrón de la P5 son poco habituales en datos reales y podría sugerir que el conjunto está generado o manipulado.
 
+### Accesibilidad visual y adaptación para el daltonismo
+
+Con el objetivo de garantizar que todas las visualizaciones del informe sean legibles e interpretables para personas con deficiencias en la percepción del color (daltonismo, especialmente deuteranopía y protanopía), se han sustituido las combinaciones tradicionales de rojo y verde por paletas perceptualmente uniformes y aptas para daltónicos. Asimismo, en los gráficos de líneas y curvas de evaluación (como la evolución del error OOB y las curvas ROC) se ha reforzado la diferenciación entre categorías combinando el contraste de luminosidad con distintos tipos de trazo (líneas continuas y discontinuas), evitando que la interpretación dependa únicamente del matiz cromático.
+
 ## Reducción en la dimensionalidad
+
+En este apartado aplicamos dos técnicas de reducción de dimensionalidad: el análisis de componentes principales (PCA) y el escalado multidimensional métrico (MDS) sobre la distancia de Gower. Presentamos primero cada una y, al final, las comparamos y justificamos cuál utilizamos en el resto del trabajo.
+
+### PCA
+
+El PCA trabaja con variables numéricas, así que convertimos las variables categóricas en variables dummies (eliminando una categoría de referencia), lo que deja 22 variables numéricas, y estandarizamos todas ellas. La primera componente explica solo el $18,3\%$ de la varianza y el scree plot decae de forma gradual, sin un codo claro. Por ello, optamos por retener 12 componentes, que acumulan el $83,9\%$ de la varianza y superan con holgura el $80\%$ (con 11 se llega al $81,1\%$).
+
+A continuación podemos observar la matriz de rotación de las componentes principales para ilustrar el problema:
+
+```{r}
+cols_explicativas_cat <- c("gender", "customer_type", "type_of_travel", "class")
+
+datos_dummies <- dummy_cols(train,
+                            select_columns = cols_explicativas_cat, 
+                            remove_first_dummy = TRUE, 
+                            remove_selected_columns = TRUE)
+
+pca <- prcomp(datos_dummies %>% 
+                mutate(departure_delay_in_minutes = log1p(departure_delay_in_minutes)) %>%
+                select(-any_of(c("arrival_delay_in_minutes", "n_ceros", "retraso_demora", "sat"))) %>% 
+                select(where(is.numeric)), 
+              scale. = TRUE)
+
+summary(pca)
+
+var_acum12 <- round(summary(pca)$importance["Cumulative Proportion", 12] * 100, 1)
+
+factoextra::fviz_eig(
+  pca, ncp = 15, addlabels = TRUE,
+  barfill = "#332288", barcolor = "#332288", linecolor = "#332288"
+) +
+  labs(title = "Scree plot del PCA")
+
+kable(round(pca$rotation[, 1:5], 2),
+      caption = "Cargas de las 5 primeras componentes principales")
+```
+
+Con 12 componentes se retiene el `r var_acum12` % de la varianza. Las cargas (cuyo signo es arbitrario) muestran una estructura interpretable:
+
+- **PC1 (18,3 %): valoración global de los servicios.** Todas las valoraciones cargan con el mismo signo, sobre todo `ease_of_online_booking` (−0,42), `online_support` y `online_boarding` (−0,34). Al ser negativas, valores altos de PC1 corresponden a peores valoraciones.
+- **PC2 (11,7 %): un bloque aparte de cuatro variables:** `food_and_drink` (0,51), `departure_arrival_time_convenient` (0,46), `seat_comfort` (0,45) y `gate_location` (0,45), casi incorreladas con el resto de valoraciones. Tres de ellas son variables que excluimos del MDS por sus ceros, lo que sugiere que se comportan de forma distinta a las demás, en línea con lo observado en el EDA.
+- **PC3 (9,9 %): servicios digitales frente a servicios físicos.** Contrapone wifi (−0,36), soporte online (−0,33) y embarque online (−0,33) a limpieza (0,42), equipaje (0,41), servicio a bordo (0,35) y espacio para las piernas (0,31).
+- **PC4 (7,4 %): tipo de viaje**, con viaje personal (0,67) y clase Económica (0,57).
+- **PC5 (6,5 %): perfil del cliente**, con edad (−0,59) y fidelidad (−0,47).
+
+En resumen, el PCA ofrece componentes interpretables, pero la reducción es modesta: hacen falta 12 componentes para 22 variables, y las tres primeras acumulan solo el 39,8 % de la varianza.
+
+### MDS
 
 En este apartado reduciremos el número de variables utilizando el método **Metric MDS** (*Multidimensional Scaling*), para reducir la cantidad de variables en nuestro conjunto de datos mientras intentamos retener la información más relevante.
 
-Como vimos en el EDA, primero deberemos excluir las variables de servicio que más ceros tienen porque no sabemos como tratarlos, mientras que en el resto trataremos los ceros como valores faltantes NA y eliminaremos las observaciones que las contengan.
+Como vimos en el EDA, primero deberemos excluir las variables de servicio que más ceros tienen porque no sabemos cómo tratarlos, mientras que en el resto trataremos los ceros como valores faltantes NA y eliminaremos las observaciones que las contengan.
 
 ```{r}
 # como vimos en el EDA, excluiremos las variables que más ceros tienen porque no sabemos como tratarlos, además de la variable respuesta, el retraso en la llegada, y las variables auxiliares creadas en el EDA
@@ -168,7 +221,7 @@ Según la tabla lo ideal sería reducir a seis dimensiones debido que así recog
 
 Para poder reducir nuestras variables de una forma más sencilla, hemos decidio hacer primero la reducción a dos dimensiones y después a tres para mejorar un poco la interpretabilidad, aunque recogeríamos un `r p2` % y `r p3` % de la información respectivamente.
 
-### 2 dimensiones
+#### 2 dimensiones
 
 ```{r}
 k_final <- 2
@@ -203,7 +256,7 @@ Por lo tanto, al reducir los datos en dos dimensiones, podemos ver cómo la mues
 
 Para mejorar la interpretabilidad, aumentaremos el método a tres dimensiones.
 
-### 3 dimensiones
+#### 3 dimensiones
 
 ```{r}
 k_final=3
@@ -247,51 +300,24 @@ plot_ly(
 
 Como podemos observar la nube de puntos se sigue dividiendo en tres franjas diferenciadas, sin embargo esta representación nos permite observar que los clientes satisfechos con la aerolínea tienden a aproximarse a valores negativos en la primera dimensión.
 
-Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha información, en el apartado de aprendizaje supervisado hemos decidido entrenar un random forest con ellas para ver que sucedería.
+Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha información, en el apartado de aprendizaje supervisado hemos decidido entrenar un random forest con ellas para ver qué sucedería.
 
-### Conclusiones del análisis
+### Conclusiones de los análisis
 
-\-**Conclusiones finales**: Finalmente, tras hacer la reducción de dimensionalidad aplicando el método del escalado multidimensional métrico (Metric MDS) sobre la matriz de distancias de Gower, hemos visto que nuestra base de datos se puede reducir a tres dimensiones (Dim1, Dim2 y Dim3), permitiendo visualizar su distribución y su relación con satisfaction_v2.
+| | PCA | MDS (Gower) |
+|---|---|---|
+| Tipo de variables | Numéricas (categóricas como dummies) | Cualquier tipo, sin transformar |
+| Variabilidad retenida | 12 componentes: 83,9 %; las 3 primeras: 39,8 % | 3 dimensiones: 36,5 % |
+| Interpretación | Cargas directamente interpretables | Sin cargas: los ejes se interpretan a posteriori |
+| Pasajeros nuevos | Proyección directa | Requiere la extensión de Gower |
+| Datos utilizados | Todo `train`, 22 variables (incluye las cuatro con ceros) | Muestra de 1.500 pasajeros, sin esas cuatro variables |
 
-\-**Limitaciones**: Debemos de tener en cuenta que para poder realizar este método hemos tenido que tomar una muestra de nuestra partición train debido a los grandes tiempos de ejecución que suponen usar este método, es decir, se proyectan $1500$ de los `r nrow(train)` pasajeros. Por otro lado, se excluyen cuatro variables (asiento, comida, entretenimiento y horario) por los ceros asociados a la satisfacción.
+Como se ve en la última fila muestra, las técnicas se aplicaron sobre datos distintos, entonces la comparación es orientativa. El PCA necesita 12 componentes y el MDS retiene un 36,5 % en tres dimensiones.
 
-### Observaciones finales
+**Elegimos el MDS** porque el resto del trabajo se apoya en la distancia de Gower: es la que usamos en el clustering, de modo que el MDS permite visualizar el mismo espacio en el que se forman los grupos (y colorear los clústeres sobre él), y además trata de forma adecuada los distintos tipos de variable, sin el artificio de las dummies, que inflan el número de variables y se tratan como continuas. La desventaja es que es menos interpretable y no proyecta pasajeros nuevos de forma directa.
 
-Antes de realizar la reducción mediante el método anterior, intentamos usar componentes principales, sin embargo, la interpretación de estas era demasiado complejo.
+**Limitaciones.** Tres dimensiones retienen solo el 36,5 % de la variabilidad, por lo que sirven para visualizar y explorar, no como un resumen fiel de los datos. Además, el MDS se calculó sobre una muestra de 1.500 de los 12.989 pasajeros de `train` y excluyendo cuatro variables (asiento, comida, entretenimiento y horario) por sus ceros.
 
-Para poder usar PCAs, primero debemos pasar las variables categóricas a tipo numérico mediante variables dummies, debido a que estas no seguían un orden, pero al hacer esta conversión aumentabamos el número de variables debido a que los caracteres que tomaban estas variables eran, en la mayoria de casos, mayor de dos. Por otro lado, para poder mantener un porcentaje significate de información de nuestros datos, decidimos tomar $12$ componentes principales, que contenía un $83,8%$ de la información de la muestra. Sin embargo, la agrupación de estas variables era demasiado compleja y en ocasiones no podíamos deducir una relación entre las variables que pertenencia a la misma PCA.
-
-A continuación podemos observar la matriz de rotación de las componentes principales para ilustrar el problema:
-
-```{r}
-cols_explicativas_cat <- c("gender", "customer_type", "type_of_travel", "class")
-
-datos_dummies <- dummy_cols(train,
-                            select_columns = cols_explicativas_cat, 
-                            remove_first_dummy = TRUE, 
-                            remove_selected_columns = TRUE)
-
-pca <- prcomp(datos_dummies %>% 
-                mutate(departure_delay_in_minutes = log1p(departure_delay_in_minutes)) %>%
-                select(-any_of(c("arrival_delay_in_minutes", "n_ceros", "retraso_demora", "sat"))) %>% 
-                select(where(is.numeric)), 
-              scale. = TRUE)
-
-summary(pca)
-
-var_acum12 <- round(summary(pca)$importance["Cumulative Proportion", 12] * 100, 1)
-
-factoextra::fviz_eig(
-  pca, ncp = 15, addlabels = TRUE,
-  barfill = "#332288", barcolor = "#332288", linecolor = "#332288"
-) +
-  labs(title = "Scree plot del PCA")
-
-kable(round(pca$rotation[, 1:5], 2),
-      caption = "Cargas de las 5 primeras componentes principales")
-```
-
-Con 12 componentes se retiene el `r var_acum12` % de la varianza.
 
 ## Clustering
 
@@ -553,11 +579,11 @@ Los conglomerados obtenidos presentan diferencias claras sobre todo en cuanto a 
 
 - El cluster $2$ agrupa mayoritariamente pasajeros de clase económica ($80\%$) y viajeros por temas personales ($75\%$). También destaca una mayor proporción de mujeres ($74\%$). En este conglomerado predominan claramente los pasajeros satisfechos, que representan el $53,7\%$ de las observaciones.
 
-- El cluster $3$ contiene principalemente pasajeros de la clase bussines ($80\%$) y viajeros por temas de negocios (siendo casi el $100\%$). Por otro lado, hay ligeramente una mayor proporción de hombres que de mujeres en este grupo. Finalmente, el $77,6\%$ de este grupo son pasajeros satisfechos con la aerolínea.
+- El cluster $3$ contiene principalmente pasajeros de la clase business ($80\%$) y viajeros por temas de negocios (siendo casi el $100\%$). Por otro lado, hay ligeramente una mayor proporción de hombres que de mujeres en este grupo. Finalmente, el $77,6\%$ de este grupo son pasajeros satisfechos con la aerolínea.
 
 Las variables relacionadas con la fidelización presentan porcentajes muy similares en el segundo y tercer cluster ($87,6\%$ y $82,9\%$ de clientes satisfechos respectivamente), mientras que este es más diferente en el primer cluster ($28,6\%$), por lo que no parecen desempeñar, a grandes rasgos, un papel relevante en la separación de los conglomerados.
 
-Además los tres grupos no paracen presentar muy mucha diferencia en cuanto a las valoraciones de sus servicios, siendo el grupo $1$ el que peores valoraciones suele poner y el $2$ el que mejores.
+Además los tres grupos no parecen presentar muy mucha diferencia en cuanto a las valoraciones de sus servicios, siendo el grupo $1$ el que peores valoraciones suele poner y el $2$ el que mejores.
 
 Por ello, podemos identificar los siguientes perfiles:
 
@@ -565,7 +591,7 @@ Por ello, podemos identificar los siguientes perfiles:
 
 - **Cluster 2:** Pasajeros de clase económica, principalmente viajeros por temas personales y con valoraciones de servicio medias.
 
-- **Cluster 3:** Pasajeros de clase bussines, principalmente siendo por temas de negocios y con valoraciones de servicio más altas.
+- **Cluster 3:** Pasajeros de clase business, principalmente siendo por temas de negocios y con valoraciones de servicio más altas.
 
 Estos resultados son coherentes con las conclusiones obtenidas durante el EDA, donde observamos que la satisfacción estaba estrechamente relacionada con la calidad de los servicios ofrecidos, el tipo de viaje y la clase en la que viajaba el pasajero.
 
@@ -661,7 +687,7 @@ Es decir, **sin ningún acuerdo real ya se coincidiría en un** $32,4\%$ de los 
 
 A continuación, utilizaremos el aprendizaje supervisado para construir modelos que predigan la satisfacción de los pasajeros a partir de las características de su vuelo y de sus valoraciones a los servicios de la aerolínea.
 
-Para este apartado realizaremos varios modelos de árboles de decisión y ramdon forest mediante nuestra partición `train` (o muestras extraidas de este para un mejor rendimiento del problema). Seguidamente pondremos a prueba los modelos mediante la partición `test` y elegiremos el mejor de todos, en el que probaremos al final con la partición `valid`.
+Para este apartado realizaremos varios modelos de árboles de decisión y random forest mediante nuestra partición `train` (o muestras extraidas de este para un mejor rendimiento del problema). Seguidamente pondremos a prueba los modelos mediante la partición `test` y elegiremos el mejor de todos, en el que probaremos al final con la partición `valid`.
 
 ### Árboles de decisión
 
@@ -825,7 +851,7 @@ Como podemos ver en la tercera gráfica, casi todas las variables siguen una dis
 
 ### Comparación del rendimiento de los modelos
 
-A continuación compararemos los modelos para ver cual funcioan major, para ello usaremos la partición `test`.
+A continuación compararemos los modelos para ver cual funciona mejor, para ello usaremos la partición `test`.
 
 Primero haremos el test con el árbol de decisión con variable originales.
 
@@ -894,7 +920,7 @@ mat_conf %>%
 
 Como podemos observar en la primera tabla, nuestro árbol de decisión con variable originales tiene una exactitud de $84,53\%$, mientras que en nuestro conjunto test tiene una del $82,19\%$, lo cual no es una diferencia poco considerable.
 
-Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $14338$ clientes, siendo  $6774$ insatisfechos y $7564$ satisfechos. Por otro lado, falla al clasificar $3106$ clientes, donde $1130$ son clientes insatistisfechos pero los etiqueta como satisfechos y $1976$ son satisfechos y los etiqueta como insatisfechos.
+Con respecto a la matriz de confusión, el modelo acierta en la clasificación de $14338$ clientes, siendo  $6774$ insatisfechos y $7564$ satisfechos. Por otro lado, falla al clasificar $3106$ clientes, donde $1130$ son clientes insatisfechos pero los etiqueta como satisfechos y $1976$ son satisfechos y los etiqueta como insatisfechos.
 
 A continuación probaremos nuestro árbol con dimensiones MDS. Debido a que nuestro conjunto test tiene $17444$ observaciones, tomaremos una muestra de $1500$ observaciones para poder hacer la reducción de dimensionalidad MDS.
 
@@ -1110,6 +1136,7 @@ ggroc(
     "Árbol MDS"      = roc_mds,
     "Random Forest"  = roc_rf
   ),
+  aes = c("colour", "linetype"),
   legacy.axes = TRUE,
   linewidth = 1.1
 ) +
@@ -1161,9 +1188,9 @@ La comparación de las curvas ROC y la tabla resumen confirman una clara jerarqu
 
 - **Random Forest (`AUC = `r format(round(auc_rf, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_rf_test * 100, 2), decimal.mark = ",")` %):** Es el modelo ganador. Su curva (en magenta y trazo continuo) se aproxima notablemente a la esquina superior izquierda, lo que indica que logra una sensibilidad muy elevada manteniendo una tasa de falsos positivos muy baja. Al combinar 200 árboles entrenados sobre todo el conjunto `train`, supera ampliamente a los modelos individuales.
 
-- **Árbol de decisión con variables originales (`AUC = `r format(round(auc_orig, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_orig_test * 100, 2), decimal.mark = ",")` %):** Ofrece un rendimiento notablemente bueno teniendo en cuenta su sencillez y que fue entrenado únicamente con la muestra de 1.500 pasajeros. Su curva (en azul) se mantiene muy por encima de la diagonal aleatoria, aunque por debajo del Random Forest debido a la mayor varianza propia de un único árbol.
+- **Árbol de decisión con variables originales (`AUC = `r format(round(auc_orig, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_orig_test * 100, 2), decimal.mark = ",")` %):** Ofrece un rendimiento notablemente bueno teniendo en cuenta su sencillez y que fue entrenado únicamente con la muestra de 1.500 pasajeros. Su curva (en azul y trazo discontinuo) se mantiene muy por encima de la diagonal aleatoria, aunque por debajo del Random Forest debido a la mayor varianza propia de un único árbol.
 
-- **Árbol de decisión con dimensiones MDS (`AUC = `r format(round(auc_mds, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_mds_test * 100, 2), decimal.mark = ",")` %):** Tras proyectar la muestra de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), su curva ROC (en naranja) se sitúa claramente por encima de la diagonal aleatoria ($AUC = 0,5$) y ofrece un rendimiento sólido. Queda ligeramente por debajo del árbol con variables originales ($AUC = 0,842$) debido a que las tres dimensiones resumen las distancias de forma no supervisada y recogen un $36,53\%$ de la variabilidad original, pero demuestra que el modelo generaliza de forma coherente sobre datos nuevos.
+- **Árbol de decisión con dimensiones MDS (`AUC = `r format(round(auc_mds, 3), decimal.mark = ",")``; exactitud del `r format(round(acc_mds_test * 100, 2), decimal.mark = ",")` %):** Tras proyectar la muestra de test sobre el espacio MDS de entrenamiento mediante la extensión de Gower (preservando así la orientación original de los ejes), su curva ROC (en naranja y trazo punto-raya) se sitúa claramente por encima de la diagonal aleatoria ($AUC = 0,5$) y ofrece un rendimiento sólido. Queda ligeramente por debajo del árbol con variables originales ($AUC = 0,842$) debido a que las tres dimensiones resumen las distancias de forma no supervisada y recogen un $36,53\%$ de la variabilidad original, pero demuestra que el modelo generaliza de forma coherente sobre datos nuevos.
 
 En consecuencia, seleccionamos el **Random Forest** como mejor modelo predictivo para someterlo a la validación final con el conjunto `valid`. 
 
@@ -1314,7 +1341,7 @@ Al evaluar el modelo sobre las `r format(nrow(valid_completo), big.mark = ".")` 
 
 En este trabajo hemos buscado construir un modelo que indique si un pasajero quedará satisfecho o insatisfecho con su vuelo, recorriendo tres etapas: reducción de la dimensionalidad, agrupamiento no supervisado y aprendizaje supervisado. Las conclusiones principales son las siguientes:
 
-- **Reducción de la dimensionalidad:** el PCA no resultó adecuado para datos mixtos, ya que tras convertir las variables categóricas a dummies hicieron falta 12 componentes para retener el $83,8\%$ de la información y su interpretación era demasiado compleja. El MDS métrico sobre la distancia de Gower permitió, en cambio, resumir los datos en tres dimensiones, aunque estas recogen solo el $36,53\%$ de la variabilidad original y se calcularon sobre una muestra de 1.500 pasajeros.
+- **Reducción de la dimensionalidad:** el PCA, tras convertir las categóricas en dummies, necesita 12 componentes para retener el 83,9 % de la varianza, aunque sus primeras componentes son interpretables (PC1 recoge la valoración global de los servicios y PC2 un bloque de variables con ceros dudosos). Elegimos el MDS sobre la distancia de Gower porque trata de forma natural las variables mixtas y es la misma distancia que usamos en el clustering. Sus tres dimensiones retienen solo el 36,5 % de la variabilidad, por lo que sirven únicamente para visualizar.
 
 - **Perfiles de pasajeros:** el clustering (PAM y Ward sobre la matriz de Gower) apunta a tres perfiles: clase económica y viaje de negocios con las valoraciones más bajas ($16,9\%$ de satisfechos), clase económica y viaje personal con valoraciones medias ($53,7\%$) y clase business en viaje de negocios con las valoraciones más altas ($77,6\%$). No obstante, la silueta media (0,166) y la concordancia moderada entre métodos ($70,1\%$, frente al $32,4\%$ esperable por azar) indican una estructura débil, por lo que estos perfiles deben leerse como tendencias y no como segmentos claramente separados.
 
@@ -1324,6 +1351,8 @@ En este trabajo hemos buscado construir un modelo que indique si un pasajero que
 
 - **Qué determina la satisfacción:** las variables más importantes según el índice de Gini son `easy_of_online_booking`, `online_support`, `customer_type` y `gender`, lo que es coherente con el análisis exploratorio y con los perfiles del clustering (clase, tipo de viaje): el perfil del pasajero y la calidad de los servicios digitales son los factores que más pesan. Hay que matizar que `seat_comfort`, `food_and_drink`, `inflight_entertainment` y `departure_arrival_time_convenient` se excluyeron por su exceso de ceros, de modo que no podemos valorar su importancia en el modelo final, a pesar de que la comodidad del asiento era la variable más asociada a la satisfacción en el EDA.
 
+En conjunto, el Random Forest es el modelo que recomendamos, con cerca de un $89\%$ de aciertos sobre datos que no ha visto nunca. Sin embargo, al interpretarlo hay que tener en cuenta que las valoraciones de servicio se recogen después del vuelo, por lo que el modelo sirve para explicar y detectar la insatisfacción pero no para anticiparla. Además, el significado de los ceros en las valoraciones no está documentado y la estructura de grupos es débil. Estas limitaciones son el punto de partida del trabajo a futuro.
+
 ## Trabajo a futuro
 
 Con más tiempo, habríamos profundizado en los siguientes aspectos, que surgen de las limitaciones encontradas a lo largo del análisis.
@@ -1332,8 +1361,6 @@ Con más tiempo, habríamos profundizado en los siguientes aspectos, que surgen 
 
 - **Tratar los ceros de las valoraciones de otra forma.** Nos hubiera gustado estudiar qué significan realmente los 0 en las valoraciones (¿no aplica?, ¿no responde?) e imputarlo o codificarlo como categoría aparte, en lugar de descartar información.
 
-En conjunto, el Random Forest es el modelo que recomendamos, con cerca de un $89\%$ de aciertos sobre datos que no ha visto nunca. Sin embargo, al interpretarlo hay que tener en cuenta que las valoraciones de servicio se recogen después del vuelo, por lo que el modelo sirve para explicar y detectar la insatisfacción pero no para anticiparla. Además, el significado de los ceros en las valoraciones no está documentado y la estructura de grupos es débil. Estas limitaciones son el punto de partida del trabajo a futuro.
-
 ### Clustering
 
 - **Validar la estabilidad de la partición.** El número óptimo de grupos pasó de 2 a 3 al reducir la muestra, lo que indica una estructura débil. Nos hubiera gustado repetir el análisis con distintas semillas y submuestras y medir cuánto cambian los grupos.
@@ -1341,3 +1368,19 @@ En conjunto, el Random Forest es el modelo que recomendamos, con cerca de un $89
 ### Planteamiento
 
 - Las valoraciones de servicio se recogen después del vuelo, por lo que el modelo sirve para **explicar y detectar** la insatisfacción, no para anticiparla. Un trabajo futuro útil sería construir un modelo que prediga la satisfacción solo con información disponible antes del vuelo.
+
+## Uso de la inteligencia artificial
+
+Para este trabajo se ha usado la inteligencia artificial como medio de apoyo en la elaboración de código y creación de gráficos, usándolo principalmente como herramienta de corrección y depuración de errores, además de servir como guía para aprender la sintaxis de R y como corrector a la hora de la redacción del trabajo (detectar erratas).
+
+**Tareas para las que se ha utilizado**
+
+- Escritura y depuración de código en R (gráficos con `ggplot2`, tablas, funciones auxiliares) y ayuda para aprender la sintaxis.
+- Resolución de errores en R: en varias ocasiones nos aparecieron errores al ejecutar el código. Consultamos a la IA el mensaje de error y nos propuso posibles causas y correcciones. Siempre comprobamos que la solución funcionaba volviendo a ejecutar el código y que el resultado era el esperado, sin alterar las cifras.
+- Revisión del informe: detección de incoherencias entre texto y datos, errores de redacción y afirmaciones que no eran del todo correctas.
+- Redacción de explicaciones: mejora de la redacción de ciertas explicaciones con el fin de que todo quedara más claro.
+
+**Cómo se ha verificado**
+
+- **Código:** ejecutamos todo el código sobre nuestros datos y comprobamos que funcionaba y que los resultados eran coherentes con las tablas y los gráficos generados.
+- **Conceptos:** contrastamos las técnicas con los apuntes de la asignatura.

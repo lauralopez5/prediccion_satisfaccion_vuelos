@@ -1,0 +1,21 @@
+**Organización de tareas y reparto del trabajo**
+
+El trabajo ha sido realizado por las tres integrantes del grupo:
+- Gabriela Súñer Silva
+- Paula María Arroyo Botica
+- Laura López Barroso
+
+Al empezar a hacer el trabajo, como es la segunda parte, decidimos repartirlo entre las 3 de manera inversamente proporcional al trabajo hecho por cada integrante en la primera parte.
+Las tareas realizadas por las tres fueron:
+- Elección de la estructura general del trabajo
+- Creación del primer borrador del qmd
+
+Por separado, las tareas asignadas a cada una fueron:
+- Paula: Reducción dimensionalidad.
+- Laura: Clustering Jerárquico y No Jerárquico.
+- Gabriela: Aprendizaje supervisado.
+
+Al terminar cada una su parte, se realizaron las siguientes tareas:
+- Laura: añadió la adaptación para personas daltónicas (cambio de código, de colores mencionados en texto y creación de apartado sobre esta adaptación), redactó las conclusiones generales, el apartado de inteligencia artificial y el trabajo a futuro. Tambien corrigió pequeños fallos detectados al leer el qmd.
+- Paula:
+- Gabriela:
