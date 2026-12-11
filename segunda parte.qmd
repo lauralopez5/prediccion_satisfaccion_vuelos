@@ -140,7 +140,7 @@ train_completo=train_mds[completos,]
 satisfaccion_completo <- train$satisfaction_v2[completos]
 ```
 
-El método MDS, a diferencia de las componentes principales, usa una matriz de distancias entre las observaciones. Para poder hacer esta reducción usaremos las distancia de Gower, que permite calcular las distancias entre las instancias sin tener el cuenta el tipo de variable.
+El método MDS, a diferencia de las componentes principales, usa una matriz de distancias entre las observaciones. Para poder hacer esta reducción usaremos las distancia de Gower, que permite calcular las distancias entre las instancias sin tener en cuenta el tipo de variable.
 
 Esta distancia esta acotada por valores del uno al cero, donde los valores cercanos al cero marcan una mayor similitud y los cercanos al uno una mayor diferencia.
 
@@ -157,7 +157,7 @@ d <- daisy(datos_muestra, metric = "gower")
 round(as.matrix(d)[1:5, 1:5], 2)
 ```
 
-Como podemos observar los valores son, en general, bastante bajos, lo que indica que las observaciones son bastante parecidas entre si.
+Como podemos observar los valores son, en general, bastante bajos, lo que indica que las observaciones son bastante parecidas entre sí.
 
 Para poder saber a cuantas dimensiones reduciremos nuestras variables, realizaremos el método con varias dimensiones y visualizaremos el porcentaje de varianza que recoge.
 
@@ -271,7 +271,7 @@ La tabla muestra las coordenadas de las seis primeras observaciones proyectadas 
 
 Para poder interpretar los datos debemos de fijarnos en las observaciones con coordenadas próximas, que presentan perfiles más similares según las variables consideradas, mientras que las demás reflejarán un perfil distinto en el espacio reducido.
 
-En nuestro caso, por ejemplo, las tres primeras observaciones serán más similares que con respecto a la observacion seis debido a que gráficamente los puntos estan más próximos.
+En nuestro caso, por ejemplo, las tres primeras observaciones serán más similares que con respecto a la observación seis debido a que gráficamente los puntos estan más próximos.
 
 ```{r}
 # Si coord tiene menos filas que train_completo, tomamos las mismas filas (ej. idx)
@@ -757,7 +757,7 @@ knitr::kable(
 
 Aunque la representación gráfica muestra en primer plano variables como `ease_of_online_booking` o `class`, la importancia global del modelo confirma que los servicios digitales y el perfil de viaje estructuran la mayor parte de la capacidad predictiva. Por su parte, variables como `customer_type` actúan como calificadores locales en hojas más profundas para diferenciar subgrupos específicos dentro de la clase Económica.
 
-Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en linea, suelen esar satisfechos con la aerolínea si han viajado en clase business; son muejeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
+Los pasajeros que ponen $5$ estrellas en la facilidad de hacer las reservas en linea, suelen estar satisfechos con la aerolínea si han viajado en clase business; son mujeres leales a la empresa; o son hombres que viajan por temas de negocios y son leales a la empresa.
 
 Por otro lado, si el pasajero ha puesto menos de 4 estrellas a este servicio, solo se le clasifica como satisfecho si ha valorado con 5 estrellas tanto al servicio online en la cabina como al apoyo online y además su vuelo no ha sufrido un retraso mayor a $2.1$ unidades de tiempo (que son unos 7 minutos)
 
@@ -848,7 +848,7 @@ Al fijarnos en la curva de evolución OOB, observamos que durante los primeros v
 
 En cuanto a la importancia de las variables nos fijaremos en el `MeanDecreaseAccuracy`y `MeanDecreaseGini`:
 
-- **Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor inportancia. Entonces en nuestro caso, las varibles principales serian `customer_type`, `gender`, `type_of_travel` y `checkin_service`.
+- **Mean decrease accuracy:** Este valor mide cuanta capacidad tenemos de fallar cuanto eliminamos esa variable de los datos, por lo tanto valores más altos indican una mayor importancia. Entonces en nuestro caso, las variables principales serian `customer_type`, `gender`, `type_of_travel` y `checkin_service`.
 
 - **Mean decrease gini:** Este valor marca mezcla de los dos grupos que obtenemos al hacer un corte en una de las preguntas de muestros árboles en el bosque. Por lo tanto, valores de gini más elevados en una variable marcarían que se produce un mayor nivel de pureza al hacer el corte en la pregunta de esa varaible a lo largo de todos los árboles. En nuestro caso, las variables que más destacan son `ease_of_online_booking`, `online_support`, `customer_type` y `gender`, lo que indicarían que serían, en principio, más importantes en nuestro modelo.
 
