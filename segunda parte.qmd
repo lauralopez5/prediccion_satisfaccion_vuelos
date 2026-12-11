@@ -305,7 +305,7 @@ Pese a que reducir nuestras variables en tres dimensiones no nos aporta mucha in
 ### Conclusiones de los análisis
 
 |   | PCA | MDS (Gower) |
-|------------------------|------------------------|------------------------|
+|----|----|----|
 | Tipo de variables | Numéricas (categóricas como dummies) | Cualquier tipo, sin transformar |
 | Variabilidad retenida | 12 componentes: 83,9 %; las 3 primeras: 39,8 % | 3 dimensiones: 36,5 % |
 | Interpretación | Cargas directamente interpretables | Sin cargas: los ejes se interpretan a posteriori |
