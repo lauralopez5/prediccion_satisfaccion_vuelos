@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Satisfacción de pasajeros: minería de datos</title>
+<meta name="claude:search" content="Informe interactivo sobre un análisis de minería de datos de una encuesta de satisfacción de pasajeros de una aerolínea. Se explora la reducción de dimensionalidad (PCA y MDS), el clustering (PAM y Ward) y los modelos de clasificación (árboles y Random Forest) con gráficos que se pueden manipular. Parecido a un dashboard o informe de ciencia de datos.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap">
+<style>
+:root{--bg:#f6f7fb;--surface:#fff;--ink:#1c1b2e;--muted:#5d5c75;--line:#dcdbe8;--p:#332288;--a:#0072B2;--b:#D55E00;--c:#009E73;--d:#CC79A7;--e:#E69F00;--soft:#ecebf7;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13121f;--surface:#1d1c2e;--ink:#ecebf7;--muted:#a3a2bd;--line:#33324a;--p:#9d93f0;--a:#56b4e9;--b:#f08a4b;--c:#2fc79a;--d:#e29bc6;--e:#f0b429;--soft:#262540}}
+:root[data-theme="dark"]{--bg:#13121f;--surface:#1d1c2e;--ink:#ecebf7;--muted:#a3a2bd;--line:#33324a;--p:#9d93f0;--a:#56b4e9;--b:#f08a4b;--c:#2fc79a;--d:#e29bc6;--e:#f0b429;--soft:#262540}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;line-height:1.15;margin:0 0 .5em}
+h1{font-size:clamp(2rem,6vw,3.4rem);font-weight:700}
+h2{font-size:1.7rem}h3{font-size:1.2rem}
+p{max-width:70ch;margin:.4em 0 1em}
+nav{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px);display:flex;gap:.25rem;overflow-x:auto;padding-left:.75rem;padding-right:.75rem}
+nav button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:500 .95rem "IBM Plex Sans",sans-serif;padding:.9rem .8rem;cursor:pointer}
+nav button[aria-selected="true"]{color:var(--p);border-bottom-color:var(--p)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+main{max-width:900px;margin:0 auto;padding:1.5rem 1rem 4rem}
+section{display:none}section.on{display:block}
+.hero{padding:1.5rem 0 1rem}
+.sub{color:var(--muted);font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem;margin:1.2rem 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem}
+.big{font:700 2.2rem/1 Newsreader,serif;color:var(--p)}
+.small{color:var(--muted);font-size:.88rem}
+.row{display:flex;align-items:center;gap:.7rem;margin:.45rem 0}
+.row .lab{flex:0 0 9.5rem;font-size:.9rem}
+.row .track{flex:1;background:var(--soft);border-radius:4px;height:22px;overflow:hidden}
+.row .fill{height:100%;background:var(--a);border-radius:4px;transition:width .35s}
+.row .val{flex:0 0 4.2rem;text-align:right;font-variant-numeric:tabular-nums;font-size:.9rem}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 1rem}
+.tabs button{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:.35rem .9rem;font:500 .88rem "IBM Plex Sans",sans-serif;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--p);border-color:var(--p);color:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--p)}
+svg{width:100%;height:auto;display:block}
+.note{border-left:4px solid var(--e);background:var(--soft);padding:.7rem 1rem;border-radius:0 8px 8px 0;margin:1rem 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:.45rem .6rem;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+li{margin:.35rem 0;max-width:70ch}
+footer{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem}
+</style>
+</head>
+<body>
+<nav role="tablist" id="nav"></nav>
+<main>
+
+<section id="resumen" class="on">
+  <div class="hero">
+    <h1>¿Quién sale satisfecho de un vuelo?</h1>
+    <p class="sub">Reducción de dimensionalidad, clustering y aprendizaje supervisado sobre una encuesta de 129.880 pasajeros. Laura López, Gabriela Súñer y Paula Arroyo.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="big">89 %</div><div class="small">exactitud del Random Forest en validación (98.913 pasajeros nuevos)</div></div>
+    <div class="card"><div class="big">0,953</div><div class="small">AUC en validación</div></div>
+    <div class="card"><div class="big">3</div><div class="small">perfiles de pasajero, con estructura débil (silueta 0,166)</div></div>
+    <div class="card"><div class="big">36,5 %</div><div class="small">variabilidad retenida por el MDS en 3 dimensiones</div></div>
+  </div>
+  <h3>Qué se hizo</h3>
+  <p>Primero se redujo la dimensionalidad con PCA y MDS (distancia de Gower). Después se buscaron perfiles con PAM y clustering jerárquico de Ward. Por último se compararon dos árboles de decisión y un Random Forest de 200 árboles, y se validó el mejor con datos que no se habían usado antes.</p>
+  <div class="note">El modelo explica y detecta la insatisfacción, pero no la anticipa: las valoraciones de servicio se recogen después del vuelo.</div>
+</section>
+
+<section id="datos">
+  <h2>Los datos</h2>
+  <p>La muestra se dividió en tres partes. Solo train se usó para explorar y decidir transformaciones; valid se guardó intacta hasta el final.</p>
+  <div class="card"><svg viewBox="0 0 600 70" id="split" role="img" aria-label="Reparto de las particiones"></svg></div>
+  <h3>Satisfacción según…</h3>
+  <div class="tabs" id="tabsDatos"></div>
+  <div class="card" id="barsDatos"></div>
+  <div class="note">El 0 en las valoraciones no está documentado: el 99,6 % de quienes puntúan 0 en comodidad del asiento está satisfecho. Por eso se excluyeron cuatro variables (asiento, comida, entretenimiento y horario) de MDS, clustering y modelos.</div>
+</section>
+
+<section id="reduccion">
+  <h2>Reducción de dimensionalidad</h2>
+  <p>Mueve el control para ver cuánta varianza acumulan las primeras componentes del PCA y las primeras dimensiones del MDS.</p>
+  <div class="card">
+    <label for="k" class="small">Número de componentes: <b id="kv">3</b></label>
+    <input type="range" id="k" min="1" max="12" value="3">
+    <svg viewBox="0 0 600 260" id="chartRed" role="img" aria-label="Varianza acumulada de PCA y MDS"></svg>
+    <div class="grid" style="margin-bottom:0">
+      <div><div class="big" id="pcaV" style="color:var(--a)"></div><div class="small">PCA, varianza acumulada</div></div>
+      <div><div class="big" id="mdsV" style="color:var(--b)"></div><div class="small">MDS, variabilidad acumulada</div></div>
+    </div>
+  </div>
+  <p>El PCA necesita 12 componentes para llegar al 83,9 %. Se eligió el MDS porque trata variables mixtas sin dummies y usa la misma distancia que el clustering, aunque con 3 dimensiones solo sirve para visualizar.</p>
+</section>
+
+<section id="clustering">
+  <h2>Clustering</h2>
+  <h3>¿Cuántos grupos?</h3>
+  <p>Silueta media de PAM para cada k. El máximo está en k = 3, pero por debajo de 0,25 indica estructura débil.</p>
+  <div class="card" id="sil"></div>
+  <h3>Perfil de cada grupo</h3>
+  <div class="tabs" id="tabsCl"></div>
+  <div class="card" id="perfil"></div>
+  <p>Concordancia entre PAM y Ward: 70,1 %, frente al 32,4 % esperable por azar. El acuerdo es moderado.</p>
+</section>
+
+<section id="modelos">
+  <h2>Modelos de clasificación</h2>
+  <h3>Rendimiento</h3>
+  <div class="card" id="modelBars"></div>
+  <div class="note">La mejora del Random Forest sobre un árbol entrenado con los mismos pasajeros (88,8 % frente a 83,75 %) se debe al ensamblado, no al tamaño de la muestra.</div>
+  <h3>Importancia de las variables</h3>
+  <div class="tabs" id="tabsImp"></div>
+  <div class="card" id="imp"></div>
+  <h3>Ajuste de mtry</h3>
+  <p>El error OOB apenas cambia entre valores. Se mantuvo mtry = 4 (√p) por sencillez.</p>
+  <div class="card scroll"><table id="mtry"></table></div>
+</section>
+
+<section id="limites">
+  <h2>Limitaciones y trabajo futuro</h2>
+  <ul>
+    <li>El significado de los ceros es desconocido, así que cuatro variables se excluyeron, incluida la comodidad del asiento.</li>
+    <li>La estructura de grupos es débil y el número óptimo de clústeres pasó de 2 a 3 al reducir la muestra.</li>
+    <li>El MDS se calculó sobre una muestra de 1.500 de los 12.989 pasajeros de train.</li>
+    <li>El patrón de género en viaje personal (83 % frente a 10 %) es poco habitual en datos reales y sugiere un conjunto generado o manipulado.</li>
+    <li>Las valoraciones se recogen después del vuelo: un modelo útil para anticipar necesitaría solo información previa.</li>
+  </ul>
+</section>
+</main>
+<footer>Datos y cifras tomados del informe Quarto de las autoras.</footer>
+
+<script>
+var $=function(s){return document.querySelector(s)};
+var views=[["resumen","Resumen"],["datos","Datos"],["reduccion","Reducción"],["clustering","Clustering"],["modelos","Modelos"],["limites","Límites"]];
+var nav=$("#nav");
+views.forEach(function(v){var b=document.createElement("button");b.textContent=v[1];b.setAttribute("role","tab");b.dataset.v=v[0];b.onclick=function(){location.hash=v[0]};nav.appendChild(b)});
+function show(){
+  var h=location.hash.slice(1);if(!views.some(function(v){return v[0]===h}))h="resumen";
+  document.querySelectorAll("section").forEach(function(s){s.classList.toggle("on",s.id===h)});
+  nav.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===h)});
+  window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",show);show();
+
+function bars(el,items,max,fmt,color){
+  el.innerHTML=items.map(function(i){return '<div class="row"><div class="lab">'+i[0]+'</div><div class="track"><div class="fill" style="width:'+(i[1]/max*100)+'%;background:'+(i[2]||color||"var(--a)")+'"></div></div><div class="val">'+fmt(i[1])+'</div></div>'}).join("");
+}
+function tabs(el,names,cb){
+  el.innerHTML="";
+  names.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.onclick=function(){el.querySelectorAll("button").forEach(function(x,j){x.setAttribute("aria-pressed",j===i)});cb(i)};b.setAttribute("aria-pressed",i===0);el.appendChild(b)});
+  cb(0);
+}
+var pct=function(v){return v.toFixed(1).replace(".",",")+" %"};
+
+/* Datos */
+(function(){
+  var parts=[["train",12989,"var(--p)"],["test",17534,"var(--a)"],["valid",99357,"var(--c)"]],tot=129880,x=0,out="";
+  parts.forEach(function(p){var w=Math.max(p[1]/tot*600,2);out+='<rect x="'+x+'" y="10" width="'+w+'" height="26" fill="'+p[2]+'"/>';x+=w});
+  out+='<text x="0" y="56" font-size="13" fill="var(--ink)">train 12.989</text><text x="150" y="56" font-size="13" fill="var(--ink)">test 17.534</text><text x="400" y="56" font-size="13" fill="var(--ink)">valid 99.357</text>';
+  $("#split").innerHTML=out;
+  var sets=[
+   ["Edad",[["Hasta 25 años",45.0],["26 a 40 años",49.3],["41 a 60 años",66.5],["Más de 60 años",41.6]]],
+   ["Tipo de viaje y género",[["Negocios, mujeres",null],["Personal, mujeres",83.2],["Personal, hombres",10.0]]],
+   ["Retraso",[["Puntual",56.8],["Más de 15 min",47.5]]],
+   ["Comodidad del asiento",[["Nota 1",46.8],["Nota 2",35.1],["Nota 3",35.9],["Nota 4",65.0],["Nota 5",99.1]]]
+  ];
+  sets[1][1].shift();
+  tabs($("#tabsDatos"),sets.map(function(s){return s[0]}),function(i){
+    bars($("#barsDatos"),sets[i][1].map(function(r){return [r[0],r[1]]}),100,pct,"var(--p)");
+  });
+})();
+
+/* Reducción */
+(function(){
+  var pca=[18.26,29.97,39.85,47.29,53.80,59.33,64.31,68.93,73.47,77.43,81.05,83.89];
+  var mds=[15.61,27.53,36.53,44.49,50.91,54.94,58.85,62.42,65.13,67.57,69.95,72.08];
+  function draw(k){
+    var W=600,H=260,L=40,B=30,T=10,R=10,pw=W-L-R,ph=H-B-T;
+    var X=function(i){return L+(i)/(11)*pw},Y=function(v){return T+ph-(v/100)*ph};
+    var s="";
+    [0,25,50,75,100].forEach(function(g){s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(g)+'" y2="'+Y(g)+'" stroke="var(--line)"/><text x="4" y="'+(Y(g)+4)+'" font-size="11" fill="var(--muted)">'+g+'%</text>'});
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(80)+'" y2="'+Y(80)+'" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="'+(W-R-4)+'" y="'+(Y(80)-4)+'" font-size="11" text-anchor="end" fill="var(--muted)">80 %</text>';
+    [[pca,"var(--a)","6 0"],[mds,"var(--b)","7 4"]].forEach(function(d){
+      s+='<polyline fill="none" stroke="'+d[1]+'" stroke-width="2.5" stroke-dasharray="'+d[2]+'" points="'+d[0].map(function(v,i){return X(i)+","+Y(v)}).join(" ")+'"/>';
+      s+='<circle cx="'+X(k-1)+'" cy="'+Y(d[0][k-1])+'" r="6" fill="'+d[1]+'"/>';
+    });
+    for(var i=0;i<12;i++)s+='<text x="'+X(i)+'" y="'+(H-10)+'" font-size="11" text-anchor="middle" fill="var(--muted)">'+(i+1)+'</text>';
+    s+='<text x="'+(L+8)+'" y="'+(T+14)+'" font-size="12" fill="var(--a)">PCA (continua)</text><text x="'+(L+8)+'" y="'+(T+30)+'" font-size="12" fill="var(--b)">MDS (discontinua)</text>';
+    $("#chartRed").innerHTML=s;
+    $("#kv").textContent=k;$("#pcaV").textContent=pct(pca[k-1]);$("#mdsV").textContent=pct(mds[k-1]);
+  }
+  $("#k").oninput=function(e){draw(+e.target.value)};draw(3);
+})();
+
+/* Clustering */
+(function(){
+  var sil=[[2,15.90],[3,16.64],[4,13.56],[5,14.29],[6,15.09],[7,16.23],[8,16.61]];
+  bars($("#sil"),sil.map(function(s){return ["k = "+s[0],s[1],s[0]===3?"var(--p)":"var(--line)"]}),20,function(v){return (v/100).toFixed(3).replace(".",",")});
+  var cl=[
+   {n:"Grupo 1: negocios en turista",c:"#009E73",N:419,d:[["Satisfechos",16.9],["Clase Eco",63.0],["Clase Business",27.2],["Viaje de negocios",74.5],["Mujeres",35.1],["Clientes fieles",71.4]],s:"Valoraciones más bajas. Wifi 2,3 · soporte online 2,3 · reserva online 2,1."},
+   {n:"Grupo 2: ocio en turista",c:"#CC79A7",N:443,d:[["Satisfechos",53.7],["Clase Eco",85.1],["Clase Business",4.7],["Viaje de negocios",23.3],["Mujeres",70.7],["Clientes fieles",87.6]],s:"Valoraciones medias. Wifi 3,6 · soporte online 3,8 · reserva online 3,9."},
+   {n:"Grupo 3: business en negocios",c:"#E69F00",N:638,d:[["Satisfechos",77.6],["Clase Eco",10.0],["Clase Business",86.1],["Viaje de negocios",96.2],["Mujeres",43.3],["Clientes fieles",82.9]],s:"Valoraciones más altas. Wifi 3,6 · soporte online 4,0 · reserva online 4,0."}
+  ];
+  tabs($("#tabsCl"),["Grupo 1","Grupo 2","Grupo 3"],function(i){
+    var g=cl[i];
+    $("#perfil").innerHTML='<b>'+g.n+'</b> <span class="small">('+g.N+' pasajeros de la muestra de 1.500)</span><div id="pb"></div><p class="small">'+g.s.replace(/ · /g,", ")+'</p>';
+    bars($("#pb"),g.d,100,pct,g.c);
+  });
+})();
+
+/* Modelos */
+(function(){
+  bars($("#modelBars"),[
+    ["Árbol con 3 dimensiones MDS",79.33,"var(--d)"],
+    ["Árbol con variables originales",82.19,"var(--e)"],
+    ["Árbol con train completo",83.75,"var(--a)"],
+    ["Random Forest (test)",88.80,"var(--p)"],
+    ["Random Forest (valid)",89.0,"var(--c)"]
+  ],100,pct);
+  var gini=[["ease_of_online_booking",663.5],["online_support",579.9],["customer_type",427.3],["flight_distance",393.5],["gender",382.0],["leg_room_service",368.5],["age",363.2],["type_of_travel",346.8],["on_board_service",337.8],["class",307.3],["online_boarding",304.8],["checkin_service",241.1],["cleanliness",227.5],["baggage_handling",218.1],["departure_delay",193.8],["inflight_wifi",149.4],["gate_location",129.6]];
+  var mda=[["customer_type",76.83],["gender",64.33],["type_of_travel",61.51],["online_support",54.52],["checkin_service",48.87],["baggage_handling",39.31],["leg_room_service",37.07],["online_boarding",36.99],["ease_of_online_booking",35.48],["cleanliness",32.33],["class",31.64],["on_board_service",29.44],["age",27.95],["flight_distance",27.85],["inflight_wifi",25.61],["departure_delay",16.39],["gate_location",11.52]];
+  var f=function(v){return v.toFixed(1).replace(".",",")};
+  tabs($("#tabsImp"),["Mean Decrease Gini","Mean Decrease Accuracy"],function(i){
+    var d=i?mda:gini;bars($("#imp"),d,d[0][1],f,"var(--p)");
+  });
+  var m=[[3,11.53],[4,11.45],[6,11.08],[9,10.73],[13,10.85]];
+  $("#mtry").innerHTML="<tr><th>mtry</th><th>Error OOB</th></tr>"+m.map(function(r){return "<tr"+(r[0]===4?' style="font-weight:600"':"")+"><td>"+r[0]+(r[0]===4?" (elegido)":"")+"</td><td>"+pct(r[1])+"</td></tr>"}).join("");
+})();
+</script>
+</body>
+</html>
